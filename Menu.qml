@@ -25,6 +25,7 @@ Item {
     Rectangle {
       anchors.fill: parent
       color: Commons.Color.menu.scrim
+      opacity: board.options?.dim ?? 1
       MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton

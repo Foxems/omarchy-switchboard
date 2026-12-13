@@ -18,7 +18,8 @@ Rectangle {
   readonly property int gap: Style.space(12)
   readonly property string query: search.text.trim()
   readonly property var exchange: dock?.exchange
-  readonly property var pair: Currency.parse(query, "CZK")
+  readonly property var options: dock?.preferences?.values
+  readonly property var pair: Currency.parse(query, options?.currency || "CZK")
   readonly property var answer: pair ? Currency.convert(pair, exchange?.table) : Calculator.solve(query)
   readonly property bool calculating: !!pair || answer !== null || query.startsWith("=")
   readonly property bool windowsOnly: query.startsWith("@")
@@ -29,6 +30,7 @@ Rectangle {
   readonly property bool shortcutMode: placesOnly || !!destination
   readonly property bool browsing: showAll || query !== "" || !pins.length
   property bool showAll: false
+  property bool configuring: false
   property bool power: false
   property string pending: ""
   property var contextEntry: null
@@ -132,7 +134,8 @@ Rectangle {
   }
 
   function back() {
-    if (confirmRemoval) {
+    if (configuring) configuring = false
+    else if (confirmRemoval) {
       confirmRemoval = false
       openButton.forceActiveFocus()
     } else if (contextEntry) closeActions()
@@ -155,10 +158,11 @@ Rectangle {
   }
 
   // Keep the panel stable while switching between pins, search and actions.
-  readonly property int pinColumns: Math.max(1, Math.min(4, Math.floor((width - gap * 4) / Style.space(128))))
+  readonly property int preferredColumns: options?.columns || 4
+  readonly property int pinColumns: Math.max(1, Math.min(preferredColumns, Math.floor((width - gap * 4) / Style.space(120))))
   readonly property int pinRows: Math.max(2, Math.min(4, Math.ceil(pins.length / pinColumns)))
   readonly property int tileHeight: Style.space(90)
-  implicitWidth: Style.space(608)
+  implicitWidth: Style.space(608 + (preferredColumns - 4) * 122)
   implicitHeight: Style.space(506) + (pinRows - 2) * tileHeight
   color: ink.background
   radius: Style.cornerRadius
@@ -166,66 +170,21 @@ Rectangle {
   border.color: ink.border
   MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
 
-  component Label: Text {
-    textFormat: Text.PlainText
-    font.family: Style.font.menuFamily
-    font.pixelSize: Style.font.subtitle
-    color: board.ink.text
-    elide: Text.ElideRight
-  }
-
-  component Action: Rectangle {
-    id: action
-    required property string label
-    property string glyph: ""
-    property bool filled: false
-    signal triggered()
-    opacity: enabled ? 1 : 0.45
-    implicitWidth: caption.implicitWidth + board.gap * 2 + (glyph ? Style.space(26) : 0)
-    implicitHeight: Style.space(36)
-    radius: Style.cornerRadius
-    activeFocusOnTab: true
-    Accessible.role: Accessible.Button
-    Accessible.name: label
-    Accessible.onPressAction: triggered()
-    color: activeFocus || hit.containsMouse ? board.ink.selectedBackground
-      : filled ? Util.alpha(board.ink.text, 0.055) : "transparent"
-    border.width: activeFocus ? 1 : 0
-    border.color: board.ink.border
-    Keys.onReturnPressed: event => { if (!event.isAutoRepeat) triggered() }
-    Keys.onEnterPressed: event => { if (!event.isAutoRepeat) triggered() }
-    Keys.onSpacePressed: event => { if (!event.isAutoRepeat) triggered() }
-    Row {
-      id: face
-      anchors.centerIn: parent
-      spacing: Style.space(8)
-      Label {
-        visible: action.glyph !== ""
-        text: action.glyph
-        font.family: Style.font.family
-        font.pixelSize: Style.font.heading
-        color: board.ink.selectedText
-        anchors.verticalCenter: parent.verticalCenter
-      }
-      Label {
-        id: caption
-        text: action.label
-        width: Math.min(implicitWidth, Math.max(0, action.width - (action.glyph ? Style.space(34) : board.gap)))
-        anchors.verticalCenter: parent.verticalCenter
-      }
-    }
-    MouseArea {
-      id: hit
-      anchors.fill: parent
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
-      onClicked: action.triggered()
+  Loader {
+    active: board.configuring
+    anchors.fill: parent
+    anchors.margins: board.gap * 2
+    focus: active
+    sourceComponent: PreferencesPage {
+      strings: tr
+      store: board.dock.preferences
+      version: board.dock.manifest?.version || ""
+      onDone: board.back()
     }
   }
-
   Keys.onEscapePressed: back()
   ColumnLayout {
-    visible: !board.contextEntry
+    visible: !board.contextEntry && !board.configuring
     anchors.fill: parent
     anchors.margins: board.gap * 2
     spacing: board.gap
@@ -279,7 +238,9 @@ Rectangle {
           const key = Util.readingKey(event)
           const entry = grid.currentItem?.entry
           const ctrl = event.modifiers & Qt.ControlModifier
-          if (ctrl && key === Qt.Key_R && board.pair && !board.power) {
+          if (ctrl && key === Qt.Key_Comma) {
+            board.configuring = true
+          } else if (ctrl && key === Qt.Key_R && board.pair && !board.power) {
             board.exchange.refresh()
           } else if ((event.modifiers & Qt.ShiftModifier) && (key === Qt.Key_Return || key === Qt.Key_Enter)) {
             board.activate(board.results[grid.currentIndex], true)
@@ -431,6 +392,16 @@ Rectangle {
             text: ""
             color: board.ink.selectedText
             font.family: Style.font.family
+          }
+          Rectangle {
+            visible: !board.query && !!board.options?.indicators && !!tile.entry && !tile.entry.target
+              && !!board.dock.itemsByKey?.[tile.entry.id]?.windows.length
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Style.space(5)
+            width: Style.space(14)
+            height: Math.max(2, Style.space(2))
+            color: board.ink.selectedText
           }
           MouseArea {
             id: mouse
@@ -601,7 +572,7 @@ Rectangle {
         : board.help ? tr.t("exampleHint") : board.windowsOnly ? tr.t("windowHint") : board.actionsOnly ? tr.t("actionHint") : tr.t("hint")
     }
     RowLayout {
-      visible: !board.power && board.height >= Style.space(400)
+      visible: !board.power && board.options?.links !== false && board.height >= Style.space(400)
       Layout.fillWidth: true
       spacing: board.gap
       Repeater {
@@ -629,7 +600,7 @@ Rectangle {
     RowLayout {
       Layout.fillWidth: true
       Action {
-        Layout.maximumWidth: board.width * 0.46
+        Layout.maximumWidth: board.width * 0.30
         label: Quickshell.env("USER") || tr.t("home")
         glyph: ""
         onTriggered: {
@@ -640,6 +611,12 @@ Rectangle {
         }
       }
       Item { Layout.fillWidth: true }
+      Action {
+        label: "Switchboard"
+        glyph: ""
+        visible: !!board.options && board.width >= Style.space(480)
+        onTriggered: board.configuring = true
+      }
       Action {
         label: tr.t("examples")
         visible: board.width >= Style.space(440)

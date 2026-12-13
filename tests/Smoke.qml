@@ -12,6 +12,11 @@ ShellRoot {
     { workspaceId: 2, toplevel: { title: "<b>Draft</b>" } }
   ] }]
   property var exchange: Plugin.ExchangeRates {}
+  property var preferences: Plugin.Preferences {
+    path: Quickshell.env("XDG_CONFIG_HOME") + "/settings.json"
+  }
+  property var manifest: ({ version: "test" })
+  property var itemsByKey: ({ Editor: host.items[0] })
   property var menuPins: Plugin.MenuPins {
     path: Quickshell.env("TEST_PINS")
     defaults: host.apps.map(row => row.entry.id)
@@ -121,6 +126,16 @@ ShellRoot {
           board.closeActions()
           board.filterBy("https://omarchy.org/manual/")
           check(board.results[0].entry.web, "HTTPS shortcut")
+          events.keyClick(Qt.Key_Comma, Qt.ControlModifier, 0)
+          check(board.configuring, "Preferences open by keyboard")
+          host.preferences.change("currency", "EUR")
+          break
+        case 7:
+          if (host.preferences.writing !== null) { step--; return }
+          events.keyClick(Qt.Key_Escape, 0, 0)
+          check(!board.configuring, "Return to search")
+          board.filterBy("1000 Kč")
+          check(board.answer?.value === 40, "Custom currency applies immediately")
           console.log("Switchboard smoke passed")
           Qt.quit()
         }

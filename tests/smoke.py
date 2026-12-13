@@ -13,9 +13,9 @@ with tempfile.TemporaryDirectory() as directory:
     work = Path(directory)
     shutil.copytree(shell / "Commons", work / "Commons")
     shutil.copytree(repo / "i18n", work / "plugin/i18n")
-    for source in ("Board.qml", "MenuPins.qml", "Calculator.js", "Currency.js", "ExchangeRates.qml", "Search.js",
-                   "Places.js", "Places.qml"):
-        shutil.copy(repo / source, work / "plugin")
+    for pattern in ("*.js", "*.qml"):
+        for source in repo.glob(pattern):
+            shutil.copy(source, work / "plugin")
     shutil.copy(repo / "tests/Smoke.qml", work / "shell.qml")
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
                XDG_CONFIG_HOME=directory, XDG_CACHE_HOME=directory, TEST_PINS=str(work / "pins.json"))
@@ -26,4 +26,6 @@ with tempfile.TemporaryDirectory() as directory:
         raise SystemExit(result.stdout)
     if json.loads((work / "pins.json").read_text()) != ["Files"]:
         raise SystemExit("The last pin edit was not saved")
+    if json.loads((work / "settings.json").read_text())["currency"] != "EUR":
+        raise SystemExit("Currency preference did not persist")
     print("Switchboard smoke passed")
