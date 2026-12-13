@@ -532,8 +532,9 @@ Rectangle {
         Label {
           Layout.alignment: Qt.AlignHCenter
           visible: !!board.pair && !!board.answer
-          text: visible ? tr.t("rateLine").arg(board.pair.from).arg(Commons.I18n.formatNumber(board.answer.rate))
-            .arg(board.pair.to).arg(board.exchange.table.date) : ""
+          text: !visible ? "" : board.pair.terms ? tr.t("rateTotal").arg(board.exchange.table.date)
+            : tr.t("rateLine").arg(board.pair.from).arg(Commons.I18n.formatNumber(board.answer.rate))
+              .arg(board.pair.to).arg(board.exchange.table.date)
         }
         Label {
           Layout.alignment: Qt.AlignHCenter
@@ -559,7 +560,7 @@ Rectangle {
             onTriggered: board.exchange.refresh()
           }
           Action {
-            visible: !!board.pair
+            visible: !!board.pair && !board.pair.terms
             label: tr.t("reverse")
             onTriggered: board.filterBy(board.pair.amount + " " + board.pair.to + " to " + board.pair.from)
           }

@@ -22,6 +22,20 @@ test("ECB cross-rates work with symbols, decimal commas, shorthand and Czech que
   }
 })
 
+test("subscriptions and mixed currency totals round once at the end", () => {
+  const table = readFeed(xml)
+  const price = text => convert(parse(text, "CZK"), table).value
+  assert.equal(price("€49.99 * 12"), 14997)
+  assert.equal(price("100 USD + 20 EUR to CZK"), 2500)
+  assert.equal(price("€1 - $0,25 to GBP"), 0.64)
+  assert.equal(price("100 Kč / 3 na EUR"), 1.33)
+  assert.equal(price("0.1 CZK + 0.1 CZK to EUR"), 0.008)
+  assert.equal(price("0.4 CZK + 0.4 CZK to EUR"), 0.03)
+  for (const text of ["$3 / 0", "€20 +", "100 USD + 5", "1+2", "$1 + $1 to BTC"]) {
+    assert.equal(parse(text, "CZK"), null, text)
+  }
+})
+
 test("bad snapshots never replace cached reference rates", () => {
   const table = readFeed(xml)
   assert.equal(table.date, "2025-01-03")

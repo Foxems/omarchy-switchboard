@@ -18,6 +18,10 @@ function examples(query, translate) {
   const filter = normalize(query.slice(1).trim())
   return [
     ["currency", "€25 to CZK"], ["color", "#e95438"], ["ratio", "2560:1440"],
+    ["subscription", "€9.99 * 12 to CZK"], ["basket", "$50 + 20 EUR to CZK"],
+    ["vat", "1599 without 21% VAT"], ["change", "800 -> 920"],
+    ["transfer", "100 GB at 50 Mbps"], ["speed", "50 Mbps to MB/s"],
+    ["frame", "144 Hz to ms"], ["scale", "1920x1080 at 150%"],
     ["base", "255 to hex"], ["css", "24 px to rem"], ["discount", "1200 - 15%"],
     ["storage", "2.5 GiB to MiB"], ["temperature", "32 F to C"],
     ["places", "~"], ["windows", "@"], ["actions", ">"]

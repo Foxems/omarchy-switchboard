@@ -86,6 +86,10 @@ ShellRoot {
           check(board.pair && !host.exchange.busy && !board.answer, "Currency search alone stays offline")
           host.exchange.table = { date: "2025-01-03", rates: { EUR: 1, CZK: 25 } }
           check(board.answer.value === 500, "Currency result updates when rates arrive")
+          board.filterBy("€9.99 * 12 to CZK")
+          check(board.answer.value === 2997 && board.pair.terms, "Annual subscription")
+          board.filterBy("100 GB at 50 Mbps")
+          check(board.answerText() === "4 h 26 min 40 s", "Download estimate")
           board.filterBy("?color")
           board.activate(board.results[0], false)
           check(board.answer?.swatch === "#E95438", "Example inserts an editable color")
