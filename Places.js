@@ -20,8 +20,8 @@ function fromInput(text, home) {
   return shortcut(text)
 }
 
-function fromPin(key) {
-  return key.startsWith(prefix) ? shortcut(key.slice(prefix.length)) : null
+function fromPin(key, name) {
+  return key.startsWith(prefix) ? shortcut(key.slice(prefix.length), name) : null
 }
 
 function drives(text) {

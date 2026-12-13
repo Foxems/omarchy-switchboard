@@ -36,6 +36,8 @@ Rectangle {
   property bool power: false
   property string pending: ""
   property var contextEntry: null
+  property bool renaming: false
+  property bool desktopActions: false
   property bool confirmRemoval: false
   readonly property var menuPins: dock ? dock.menuPins : null
   property var catalog: []
@@ -53,7 +55,8 @@ Rectangle {
     refreshSearch()
   }
   readonly property var byId: new Map(catalog.map(row => [row.entry.id, row]))
-  readonly property var pins: menuPins ? menuPins.keys.map(id => byId.get(id) || Paths.fromPin(id)).filter(Boolean) : []
+  readonly property var pins: menuPins ? menuPins.keys.map((id, i) =>
+    byId.get(id) || Paths.fromPin(id, menuPins.records[i].name)).filter(Boolean) : []
   readonly property var results: {
     if (!library || calculating || power) return []
     if (!query) return browsing ? catalog : pins
@@ -63,7 +66,7 @@ Rectangle {
     const results = Search.search(query, matches, dock?.items || [], byId, key => tr.t(key))
     if (windowsOnly || actionsOnly) return results
     const filter = Search.normalize(query)
-    return pins.filter(row => row.entry.target && Search.normalize(row.title).includes(filter)).concat(results)
+    return pins.filter(row => row.entry.target && Search.normalize(row.title + " " + row.entry.target).includes(filter)).concat(results)
   }
   Connections {
     target: board.library
@@ -124,9 +127,30 @@ Rectangle {
   }
 
   function closeActions() {
+    renaming = false
+    desktopActions = false
     confirmRemoval = false
     contextEntry = null
     focusSearch()
+  }
+
+  function renameShortcut() {
+    const pin = pins.find(row => row.entry.id === contextEntry.id)
+    nameInput.text = pin?.title || contextEntry.name
+    renaming = true
+    nameInput.forceActiveFocus()
+    nameInput.selectAll()
+  }
+
+  function showDesktopActions() {
+    desktopActions = true
+    nativeList.currentIndex = 0
+    nativeList.forceActiveFocus()
+  }
+
+  function saveName() {
+    menuPins.rename(contextEntry.id, nameInput.text)
+    closeActions()
   }
 
   function movePin(from, to) {
@@ -137,7 +161,9 @@ Rectangle {
 
   function back() {
     if (configuring) configuring = false
-    else if (confirmRemoval) {
+    else if (renaming || desktopActions || confirmRemoval) {
+      renaming = false
+      desktopActions = false
       confirmRemoval = false
       openButton.forceActiveFocus()
     } else if (contextEntry) closeActions()
@@ -185,6 +211,15 @@ Rectangle {
     }
   }
   Keys.onEscapePressed: back()
+  Keys.onPressed: event => {
+    if (configuring || contextEntry || power) return
+    if (event.key === Qt.Key_F1) filterBy("?")
+    else if (event.key === Qt.Key_L && event.modifiers === Qt.ControlModifier) {
+      focusSearch()
+      search.selectAll()
+    } else return
+    event.accepted = true
+  }
   ColumnLayout {
     visible: !board.contextEntry && !board.configuring
     anchors.fill: parent
@@ -240,16 +275,24 @@ Rectangle {
           const key = Util.readingKey(event)
           const entry = grid.currentItem?.entry
           const ctrl = event.modifiers & Qt.ControlModifier
-          if (ctrl && key === Qt.Key_Comma) {
+          const enter = key === Qt.Key_Return || key === Qt.Key_Enter
+          if (board.power) return
+          if (ctrl && key >= Qt.Key_1 && key <= Qt.Key_9) {
+            if (!event.isAutoRepeat) board.activate(board.pins[key - Qt.Key_1], false)
+          } else if (ctrl && enter && entry?.target && !entry.web) {
+            if (!event.isAutoRepeat) places.open(entry, "editor")
+          } else if (ctrl && (event.modifiers & Qt.ShiftModifier) && key === Qt.Key_C && entry?.target) {
+            board.run(["wl-copy", "--", entry.target])
+          } else if (ctrl && key === Qt.Key_Comma) {
             board.configuring = true
           } else if (ctrl && key === Qt.Key_R && board.pair && !board.power) {
             board.exchange.refresh()
-          } else if ((event.modifiers & Qt.ShiftModifier) && (key === Qt.Key_Return || key === Qt.Key_Enter)) {
+          } else if ((event.modifiers & Qt.ShiftModifier) && enter) {
             board.activate(board.results[grid.currentIndex], true)
           } else if (entry && (key === Qt.Key_Menu || (key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier))) {
             board.openActions(entry)
           } else if (ctrl && key === Qt.Key_P && entry && board.menuPins) {
-            board.menuPins.toggle(entry.id)
+            if (!event.isAutoRepeat) board.menuPins.toggle(entry.id)
           } else if (ctrl && !board.browsing && (key === Qt.Key_Left || key === Qt.Key_Right)) {
             board.movePin(grid.currentIndex, grid.currentIndex + (key === Qt.Key_Left ? -1 : 1))
           } else if (key === Qt.Key_Up || key === Qt.Key_Down) {
@@ -644,9 +687,11 @@ Rectangle {
     anchors.centerIn: parent
     width: Math.min(parent.width - board.gap * 4, Style.space(312))
     spacing: Style.space(8)
-    visible: !!board.contextEntry
+    visible: !!board.contextEntry && !board.renaming && !board.desktopActions
     readonly property string appId: board.contextEntry?.id || ""
     readonly property bool shortcut: !!board.contextEntry?.target
+    readonly property var nativeActions: !shortcut && board.contextEntry
+      ? Array.from(board.contextEntry.actions || []).filter(action => action && action.name && typeof action.execute === "function") : []
     id: actions
     Label {
       Layout.fillWidth: true
@@ -673,6 +718,13 @@ Rectangle {
       onTriggered: board.launch(board.contextEntry)
     }
     Action {
+      visible: !board.confirmRemoval && actions.nativeActions.length > 0
+      Layout.fillWidth: true
+      label: tr.t("nativeActions")
+      filled: true
+      onTriggered: board.showDesktopActions()
+    }
+    Action {
       Layout.fillWidth: true
       visible: !board.confirmRemoval
       enabled: !!board.menuPins?.ready
@@ -682,6 +734,13 @@ Rectangle {
         board.menuPins.toggle(actions.appId)
         board.closeActions()
       }
+    }
+    Action {
+      Layout.fillWidth: true
+      visible: actions.shortcut && !!board.menuPins?.keys.includes(actions.appId)
+      label: tr.t("rename")
+      filled: true
+      onTriggered: board.renameShortcut()
     }
     Action {
       Layout.fillWidth: true
@@ -735,5 +794,71 @@ Rectangle {
       label: tr.t("cancel")
       onTriggered: board.closeActions()
     }
+  }
+
+  ColumnLayout {
+    visible: board.renaming
+    width: Math.min(parent.width - board.gap * 4, Style.space(384))
+    anchors.centerIn: parent
+    spacing: board.gap
+    Label { text: tr.t("rename"); font.bold: true }
+    Rectangle {
+      Layout.fillWidth: true
+      implicitHeight: Style.space(44)
+      color: Util.alpha(board.ink.text, 0.06)
+      border.color: board.ink.border
+      TextInput {
+        id: nameInput
+        anchors.fill: parent
+        anchors.margins: board.gap
+        color: board.ink.text
+        font.family: Style.font.menuFamily
+        font.pixelSize: Style.font.subtitle
+        clip: true
+        selectByMouse: true
+        maximumLength: 64
+        Accessible.name: tr.t("rename")
+        onAccepted: board.saveName()
+      }
+    }
+    Label {
+      Layout.fillWidth: true
+      opacity: 0.7
+      text: board.contextEntry?.target || ""
+      elide: Text.ElideMiddle
+    }
+    RowLayout {
+      Layout.alignment: Qt.AlignRight
+      Action { label: tr.t("cancel"); onTriggered: board.back() }
+      Action { label: tr.t("save"); filled: true; onTriggered: board.saveName() }
+    }
+  }
+  ColumnLayout {
+    visible: board.desktopActions
+    anchors.centerIn: parent
+    width: Math.min(parent.width - board.gap * 4, Style.space(384))
+    Label { text: tr.t("nativeActions"); font.bold: true }
+    ListView {
+      id: nativeList
+      Layout.fillWidth: true
+      Layout.preferredHeight: Math.min(contentHeight, board.height - Style.space(130))
+      clip: true
+      spacing: Style.space(4)
+      model: board.desktopActions ? actions.nativeActions : []
+      Keys.onReturnPressed: event => { if (!event.isAutoRepeat) currentItem?.triggered() }
+      Keys.onEnterPressed: event => { if (!event.isAutoRepeat) currentItem?.triggered() }
+      delegate: Action {
+        required property var modelData
+        width: nativeList.width
+        selected: ListView.isCurrentItem
+        label: modelData.name
+        filled: true
+        onTriggered: {
+          modelData.execute()
+          board.dismiss()
+        }
+      }
+    }
+    Action { label: tr.t("back"); onTriggered: board.back() }
   }
 }

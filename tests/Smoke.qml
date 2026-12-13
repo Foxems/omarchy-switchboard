@@ -147,9 +147,28 @@ ShellRoot {
           events.keyClick(Qt.Key_P, Qt.ControlModifier, 0)
           board.filterBy("projects")
           check(board.results[0].entry.target.endsWith("/Projects"), "Search a pinned folder by name")
-          host.menuPins.save(["Files"])
+          board.openActions(board.results[0].entry)
+          board.renameShortcut()
+          events.keyClick(Qt.Key_Z, 0, 0)
+          events.keyClick(Qt.Key_Return, 0, 0)
+          board.filterBy("z")
+          check(board.results[0].title === "z", "Rename project and search by alias")
+          events.keyClick(Qt.Key_2, Qt.ControlModifier, 0)
+          check(host.activated === "Editor", "Launch by pin position")
+          events.keyClick(Qt.Key_F1, 0, 0)
+          check(board.help, "F1 opens examples")
+          board.openActions({id: "Test", name: "Test", actions: [
+            {name: "New document", execute: () => { host.activated = "document" }}
+          ]})
+          board.showDesktopActions()
           break
         case 10:
+          events.keyClick(Qt.Key_Return, 0, 0)
+          check(host.activated === "document", "Invoke the selected desktop action")
+          board.closeActions()
+          host.menuPins.save(["Files"])
+          break
+        case 11:
           if (host.menuPins.writing !== null) { step--; return }
           console.log("Switchboard smoke passed")
           Qt.quit()
