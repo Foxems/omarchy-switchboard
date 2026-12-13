@@ -29,12 +29,17 @@ Click **Apps** or run `omarchy-shell omarchy.dock apps`. Both open Switchboard i
 
 Already installed? Run `omarchy plugin update foxems.switchboard`. If the old menu stays loaded after updating, run `omarchy restart shell`. The update keeps existing pins.
 
+Starting with **0.4.0**, open **Switchboard** to compare the running dock version with the installed manifest. If they differ, you can restart the shell after confirmation. This is a local check, not a request to GitHub. It cannot detect two builds with the same version.
+
 ## Controls
 
 | To… | Use |
 | --- | --- |
 | Browse every app | **All apps**. With no visible pins, this is the starting view. |
 | Launch an app | Type a name, move with the arrows, then press **Enter**. |
+| Open a favorite | **Ctrl + 1** through **Ctrl + 9** open the corresponding visible pin in grid order while the search field has focus. |
+| Start another search | **Ctrl + L** focuses and selects the search text. |
+| Use app-specific commands | Right-click an app and select **Application shortcuts**. Only shown if the app publishes desktop actions, such as Brave's New Incognito Window. |
 | Find an open window | Select **Windows** or type `@` followed by a title or app name. **Enter** switches to it. **Shift + Enter** launches the associated app again if available. |
 | Open a setting | Select **Actions** or try `> wifi`, `> volume`, `> wallpaper` or `> shortcuts`. The field never executes typed commands. |
 | Pin an app | **Ctrl + P** toggles a Switchboard pin. Right-click or **Shift + F10** opens separate controls for Switchboard and the dock. |
@@ -43,7 +48,7 @@ Already installed? Run `omarchy plugin update foxems.switchboard`. If the old me
 | Copy a calculation | Type `(48 + 12) * 1.21` and press **Enter** to copy `72.6`. |
 | Return to the previous view | **Esc** clears a search, backs out or closes the menu. |
 | Open Places | Click your username or type `~`. Press **Enter** for Home. |
-| Try an example | Type `?` or click **Examples**. Select a query to edit it in the search field. |
+| Try an example | Press **F1**, type `?` or click **Examples**. Select a query to edit it in the search field. |
 | Customize Switchboard | Click **Switchboard** or press **Ctrl + ,** in the search field. |
 | Explore Omarchy | **Settings** opens Setup. [Themes](https://themes.omarchy.org/) and [Plugins](https://plugins.omarchy.org/) open in your browser. |
 
@@ -61,6 +66,8 @@ Already installed? Run `omarchy plugin update foxems.switchboard`. If the old me
 
 Paste an absolute folder path, `~/Projects`, a local `file:///` URL or an HTTPS link into search. Press **Ctrl + P** to pin it. Drag it beside your apps. Right-click for **Open terminal here**, **Open in editor** or **Copy path**. **Shift + Enter** opens a folder in the terminal. The editor must support directories.
 
+**Make it your own.** Paste `https://github.com/yourname/project`, press **Ctrl + P**, clear search and right-click the pin → **Rename shortcut**. Give each project its own name, even if all of them live on the same site. Clear the name to restore the default. Names are searchable alongside the original destination. **Ctrl + Enter** opens a selected folder in your editor. **Ctrl + Shift + C** copies a folder path or website link.
+
 Click your username to see standard folders and drives mounted under `/run/media`, `/media`, `/mnt` or `/data`. Switchboard reads `lsblk` once when you enter Places. It never mounts, ejects or scans the contents of drives. Disconnected project pins stay in the grid; opening a missing folder shows an error.
 
 <p align="center">
@@ -74,6 +81,8 @@ Click your username to see standard folders and drives mounted under `/run/media
 ## Currency
 
 Type `€25` and choose **Refresh ECB rates** or press **Ctrl + R**. Switchboard uses **CZK** as the default target. Change it in Switchboard preferences or specify both currencies: `19,99 USD to EUR`, `500 Kč na GBP` or `100 JPY in CZK`. **Swap** reverses the pair without changing the amount.
+
+Try `€9.99 * 12 to CZK` for an annual cost, `100 USD + 20 EUR to CZK` to total receipts, or `1000 Kč / 3 na EUR` to split a bill. Give each price a currency. The converter rounds only the final total.
 
 <p align="center">
   <a href="assets/currency.webp"><img src="assets/currency.webp" width="48%" alt="Currency conversion with a dated ECB rate and swap button"></a>
@@ -97,6 +106,14 @@ Start with `=` to force calculator mode. Use a decimal comma or dot. **Enter** c
 | --- | --- |
 | `15% of 240` or `240 * 15%` | `36` |
 | `1200 - 15%` | `1020` |
+| `1599 without 21% VAT` | `1321.49` |
+| `1000 s 21% DPH` | `1210.00` |
+| `800 -> 920` | `15%` change |
+| `100 GB at 50 Mbps` | `4 h 26 min 40 s` at a constant rate |
+| `50 Mbps to MB/s` | `6.25 MB/s` |
+| `144 Hz to ms` | `6.9444 ms` per frame |
+| `8 ms to fps` | `125 fps` |
+| `1920x1080 at 150%` | `1280x720` logical pixels |
 | `sqrt(144) + 2^3` | `20` |
 | `2.5 GiB to MiB` | `2560 MiB` |
 | `32 F to C` | `0 C` |
@@ -110,7 +127,7 @@ Start with `=` to force calculator mode. Use a decimal comma or dot. **Enter** c
 | `#e95438` | Swatch, RGB and HSL |
 | `rgb(255, 128, 0)` | `#FF8000` |
 
-Conversions accept `to`, `in` or `na`. Storage units denote bytes, not bits. `gal` means US liquid gallons. See [Calculator.js](Calculator.js) for supported units.
+Conversions accept `to`, `in` or `na`. Storage sizes use bytes. For speeds, lowercase `b` means bits and uppercase `B` means bytes. Download times ignore protocol overhead and round up to a second. `gal` means US liquid gallons. See [Calculator.js](Calculator.js) for supported units.
 
 **Power.** Lock acts immediately. Log out, Restart and Shut down ask for confirmation before handing off to `omarchy-system`. Press **Esc** to cancel.
 
@@ -134,12 +151,17 @@ The menu uses the shell's app library and a virtualized grid. Closing it unloads
 
 **Differences from stock:** use app actions rather than dragging an app out to the dock. The menu omits package versions. The third-party app API doesn't expose per-app dock click modes, so the dock uses standard window focus behavior.
 
-**Verification:** the offscreen test drives the real board against a mock dock and a temporary pin file. It does not install the plugin, launch apps or change your settings. Live compositor behavior and resource usage have not been measured. To check a checkout on Omarchy with Node.js, Python 3, Quickshell and QtTest:
+**Dependencies and privacy.** Like other shell plugins, this runs unsandboxed with your user permissions. Review the source and update diff before installing. It uses Omarchy's shell, launcher and system commands, Quickshell, `wl-copy`, `xdg-open`, `lsblk` and `test`. Only explicit ECB refresh needs `curl`. Native actions are provided by installed applications, not Switchboard. Neither search text nor recent activity is saved; only explicitly pinned destinations and their labels are stored alongside your preferences. Don't pin private sign-in links.
+
+**Verification:** the offscreen test drives the real board against a mock dock and temporary data. The [benchmark](PERFORMANCE.md) compares both dock implementations on a private headless compositor. To check a checkout on Omarchy with Node.js, Python 3, Quickshell and QtTest:
 
 ```sh
 omarchy plugin validate .
 node --test *.test.cjs
 python tests/smoke.py
+bash tests/compatibility.sh
 ```
+
+**Maintainers:** the compatibility check flags changes to the upstream dock, app API and overlay against the packaged 4.6.1 baseline. A mismatch is a review prompt, not proof of breakage. `LauncherWindow.qml` is derived from Omarchy's MIT-licensed `Ui/OverlayWindow.qml` with focus confirmation deferred one event turn. Prefer the upstream component again when it handles delayed focus without the binding loop. Review upstream diffs before refreshing checksums. Keep the running version in `Dock.qml` in sync with `manifest.json`; the smoke test checks this.
 
 Based on the [Omarchy dock](https://github.com/omacom/omarchy/tree/quattro/shell/plugins/dock) from the 4.6.1 package. `DockMovePreview.qml` and `DockModel.js` are upstream files; `Dock.qml` and `DockWindow.qml` adapt the service and Apps button. See the [shell plugin manual](https://omarchy.org/manual/shell-plugins/) and [MIT license](LICENSE).

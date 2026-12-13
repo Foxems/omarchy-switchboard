@@ -63,6 +63,7 @@ ShellRoot {
       if (!host.stock) host.panel.destroy()
       host.panel = null
       host.iteration++
+      if (host.iteration === 25) console.log("MIDPOINT")
       next.start()
     }
   }

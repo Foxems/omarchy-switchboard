@@ -78,6 +78,8 @@ def run(work, env, name):
                 loops += 1
             elif "qml: START" in line:
                 before = snapshot(child.pid)
+            elif "qml: MIDPOINT" in line:
+                midpoint = snapshot(child.pid)
             elif "qml: RESULT " in line:
                 result = json.loads(line.split("RESULT ")[1])
             elif "qml: IDLE" in line:
@@ -92,7 +94,7 @@ def run(work, env, name):
     for metric in ["open", "reveal", "search"]:
         values = result[metric]
         print(metric, "median/p95 ms:", statistics.median(values), sorted(values)[47])
-    print("RSS MiB before, after 55 cycles:", round(before[2], 2), round(after[2], 2))
+    print("RSS MiB before, at 25, after 55 cycles:", *(round(s[2], 2) for s in [before, midpoint, after]))
     print("closed CPU %:", round(100 * (after[1] - idle[1]) / (after[0] - idle[0]), 2))
     if name != "stock" and loops:
         raise RuntimeError("Switchboard scale readiness regression")
