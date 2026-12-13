@@ -94,6 +94,8 @@ def run(work, env, name):
         print(metric, "median/p95 ms:", statistics.median(values), sorted(values)[47])
     print("RSS MiB before, after 55 cycles:", round(before[2], 2), round(after[2], 2))
     print("closed CPU %:", round(100 * (after[1] - idle[1]) / (after[0] - idle[0]), 2))
+    if name != "stock" and loops:
+        raise RuntimeError("Switchboard scale readiness regression")
 
 
 with tempfile.TemporaryDirectory(dir="/tmp") as directory:

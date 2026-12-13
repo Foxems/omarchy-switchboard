@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell.Wayland
 import qs.Commons as Commons
-import qs.Ui
 import "Placement.js" as Placement
 
 Item {
@@ -17,7 +16,7 @@ Item {
 
   function close() { opened = false }
 
-  OverlayWindow {
+  LauncherWindow {
     id: overlay
     shown: root.opened
     WlrLayershell.namespace: "omarchy-dock-apps"
