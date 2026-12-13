@@ -1,0 +1,23 @@
+{
+  "search": "Hledat aplikace nebo počítat",
+  "pins": "Připnuté",
+  "all": "Všechny aplikace",
+  "back": "Zpět",
+  "results": "Výsledky",
+  "empty": "Žádné odpovídající aplikace",
+  "calc": "Kalkulačka",
+  "invalid": "Zkontroluj výraz",
+  "copy": "Kopírovat výsledek",
+  "hint": "Pravým tlačítkem připneš či odepneš  ·  Enter otevře",
+  "settings": "Nastavení",
+  "themes": "Motivy",
+  "plugins": "Pluginy",
+  "home": "Domů",
+  "power": "Napájení",
+  "lock": "Zamknout",
+  "logout": "Odhlásit se",
+  "reboot": "Restartovat",
+  "shutdown": "Vypnout",
+  "confirm": "Zavřít aplikace a ukončit relaci?",
+  "cancel": "Zrušit"
+}

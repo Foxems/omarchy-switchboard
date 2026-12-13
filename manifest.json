@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "foxems.switchboard",
+  "name": "Switchboard",
+  "version": "0.1.0",
+  "author": "Foxems",
+  "description": "A dock Apps menu with shared pins, app search, arithmetic and session controls.",
+  "kinds": ["service", "menu"],
+  "entryPoints": { "service": "Dock.qml", "menu": "Menu.qml" },
+  "omarchy": { "clonedFrom": "omarchy.dock" }
+}

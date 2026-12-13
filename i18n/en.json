@@ -1,0 +1,23 @@
+{
+  "search": "Search apps or calculate",
+  "pins": "Pinned",
+  "all": "All apps",
+  "back": "Back",
+  "results": "Results",
+  "empty": "No matching apps",
+  "calc": "Calculator",
+  "invalid": "Check the expression",
+  "copy": "Copy result",
+  "hint": "Right-click to pin or unpin  ·  Enter to open",
+  "settings": "Settings",
+  "themes": "Themes",
+  "plugins": "Plugins",
+  "home": "Home",
+  "power": "Power",
+  "lock": "Lock",
+  "logout": "Log out",
+  "reboot": "Restart",
+  "shutdown": "Shut down",
+  "confirm": "Close your apps and end this session?",
+  "cancel": "Cancel"
+}
