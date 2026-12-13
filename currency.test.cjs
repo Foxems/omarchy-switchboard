@@ -1,0 +1,36 @@
+const assert = require("node:assert/strict")
+const fs = require("node:fs")
+const test = require("node:test")
+const vm = require("node:vm")
+
+const source = fs.readFileSync(`${__dirname}/Currency.js`, "utf8")
+const { parse, convert, readFeed, validate } = vm.runInNewContext(`${source}\n({parse, convert, readFeed, validate})`)
+const rates = { USD: 1.25, CZK: 25, GBP: 0.8 }
+const codes = "USD CZK GBP JPY DKK HUF PLN RON SEK CHF ISK NOK TRY AUD BRL CAD CNY HKD IDR".split(" ")
+const xml = `<gesmes:Envelope><Cube time='2025-01-03'>${codes.map(code =>
+  `<Cube currency='${code}' rate='${rates[code] || 10}'/>`).join("")}</Cube></gesmes:Envelope>`
+
+test("ECB cross-rates work with symbols, decimal commas, shorthand and Czech queries", () => {
+  const table = readFeed(xml)
+  assert.equal(convert(parse("$10", "CZK"), table).value, 200)
+  assert.equal(convert(parse("12,5 Kč na USD"), table).value, 0.63)
+  assert.equal(convert(parse("100 GBP to EUR"), table).value, 125)
+  assert.equal(convert(parse("€20 usd"), table).value, 25)
+  assert.equal(convert(parse("50 usd czk"), null), null)
+  assert.equal(convert(parse("50 usd sgd"), table), null)
+  for (const text of ["2048", "2 GB to MB", "100 EUR to BTC", "USD", "10 USD to USD", "5 USD;echo"]) {
+    assert.equal(parse(text, "CZK"), null, text)
+  }
+})
+
+test("bad snapshots never replace cached reference rates", () => {
+  const table = readFeed(xml)
+  assert.equal(table.date, "2025-01-03")
+  assert.equal(validate(JSON.parse(JSON.stringify(table))).rates.CZK, 25)
+  assert.equal(validate({ ...table, date: "2025-02-30" }), null)
+  assert.equal(validate({ ...table, rates: { ...table.rates, USD: "1.25" } }), null)
+  assert.equal(readFeed(xml.replace("rate='25'", "rate='0'")), null)
+  assert.equal(readFeed(xml.replace("GBP", "USD")), null)
+  assert.equal(readFeed(xml.slice(0, -1)), null)
+  assert.equal(readFeed(" ".repeat(32768) + xml), null)
+})

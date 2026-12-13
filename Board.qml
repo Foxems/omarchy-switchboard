@@ -4,6 +4,7 @@ import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import "Calculator.js" as Calculator
+import "Currency.js" as Currency
 import "Search.js" as Search
 
 Rectangle {
@@ -15,8 +16,10 @@ Rectangle {
   readonly property var ink: Commons.Color.menu
   readonly property int gap: Style.space(12)
   readonly property string query: search.text.trim()
-  readonly property var answer: Calculator.solve(query)
-  readonly property bool calculating: answer !== null || query.startsWith("=")
+  readonly property var exchange: dock?.exchange
+  readonly property var pair: Currency.parse(query, "CZK")
+  readonly property var answer: pair ? Currency.convert(pair, exchange?.table) : Calculator.solve(query)
+  readonly property bool calculating: !!pair || answer !== null || query.startsWith("=")
   readonly property bool windowsOnly: query.startsWith("@")
   readonly property bool actionsOnly: query.startsWith(">")
   readonly property bool browsing: showAll || query !== "" || !pins.length
@@ -243,7 +246,9 @@ Rectangle {
           const key = Util.readingKey(event)
           const entry = grid.currentItem?.entry
           const ctrl = event.modifiers & Qt.ControlModifier
-          if ((event.modifiers & Qt.ShiftModifier) && (key === Qt.Key_Return || key === Qt.Key_Enter)) {
+          if (ctrl && key === Qt.Key_R && board.pair && !board.power) {
+            board.exchange.refresh()
+          } else if ((event.modifiers & Qt.ShiftModifier) && (key === Qt.Key_Return || key === Qt.Key_Enter)) {
             board.activate(board.results[grid.currentIndex], true)
           } else if (entry && (key === Qt.Key_Menu || (key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier))) {
             board.openActions(entry)
@@ -269,7 +274,7 @@ Rectangle {
         Layout.fillWidth: true
         font.bold: true
         font.pixelSize: Style.font.title
-        text: board.power ? tr.t("power") : board.calculating ? tr.t("calc")
+        text: board.power ? tr.t("power") : board.pair ? tr.t("currency") : board.calculating ? tr.t("calc")
           : board.windowsOnly ? tr.t("windows") : board.actionsOnly ? tr.t("actions")
           : board.query ? tr.t("results") : tr.t(board.browsing ? "all" : "pins")
       }
@@ -445,21 +450,48 @@ Rectangle {
         spacing: board.gap
         Label {
           Layout.alignment: Qt.AlignHCenter
-          text: board.answer === null ? tr.t("invalid")
-            : Commons.I18n.formatNumber(board.answer.value) + (board.answer.symbol ? " " + board.answer.symbol : "")
+          text: board.answer === null ? (!board.pair ? tr.t("invalid") : board.exchange?.table ? tr.t("unavailable") : tr.t("needRates"))
+            : Commons.I18n.formatNumber(board.answer.value, board.answer.decimals) + (board.answer.symbol ? " " + board.answer.symbol : "")
           Layout.maximumWidth: board.width - board.gap * 4
           fontSizeMode: Text.HorizontalFit
           minimumPixelSize: Style.font.body
           font.pixelSize: Style.font.display
           color: board.ink.selectedText
         }
-        Action {
-          visible: board.answer !== null
+        Label {
           Layout.alignment: Qt.AlignHCenter
-          label: tr.t("copy")
-          glyph: ""
-          filled: true
-          onTriggered: board.copyAnswer()
+          visible: !!board.pair && !!board.answer
+          text: visible ? tr.t("rateLine").arg(board.pair.from).arg(Commons.I18n.formatNumber(board.answer.rate))
+            .arg(board.pair.to).arg(board.exchange.table.date) : ""
+        }
+        Label {
+          Layout.alignment: Qt.AlignHCenter
+          visible: !!board.pair && !!board.exchange?.errorKey
+          text: visible ? tr.t(board.exchange.errorKey) : ""
+          Layout.maximumWidth: board.width - board.gap * 4
+          wrapMode: Text.Wrap
+        }
+        RowLayout {
+          Layout.alignment: Qt.AlignHCenter
+          Action {
+            visible: board.answer !== null
+            label: tr.t("copy")
+            glyph: ""
+            filled: true
+            onTriggered: board.copyAnswer()
+          }
+          Action {
+            visible: !!board.pair
+            enabled: !!board.exchange && !board.exchange.busy
+            label: tr.t(board.exchange?.busy ? "fetching" : "refreshRates")
+            filled: true
+            onTriggered: board.exchange.refresh()
+          }
+          Action {
+            visible: !!board.pair
+            label: tr.t("reverse")
+            onTriggered: board.filterBy(board.pair.amount + " " + board.pair.to + " to " + board.pair.from)
+          }
         }
       }
       ColumnLayout {

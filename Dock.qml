@@ -314,6 +314,7 @@ Item {
 
   readonly property var pinnedKeys: root.pendingPins || DockModel.pinnedIds(root.dockConfig, root.defaultDockConfig)
   readonly property MenuPins menuPins: MenuPins { defaults: root.pinnedKeys }
+  readonly property ExchangeRates exchange: ExchangeRates {}
 
   function isPinned(key) {
     return root.pinnedKeys.indexOf(key) >= 0

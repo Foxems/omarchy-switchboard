@@ -11,6 +11,7 @@ ShellRoot {
     { workspaceId: 1, toplevel: { title: "Notes" } },
     { workspaceId: 2, toplevel: { title: "<b>Draft</b>" } }
   ] }]
+  property var exchange: Plugin.ExchangeRates {}
   property var menuPins: Plugin.MenuPins {
     path: Quickshell.env("TEST_PINS")
     defaults: host.apps.map(row => row.entry.id)
@@ -76,6 +77,10 @@ ShellRoot {
           check(host.activated === "Editor", "Open a new instance")
           board.filterBy("2.5 GiB to MiB")
           check(board.answer?.value === 2560 && !board.results.length, "Conversion suppresses app results")
+          board.filterBy("20 EUR to CZK")
+          check(board.pair && !host.exchange.busy && !board.answer, "Currency search alone stays offline")
+          host.exchange.table = { date: "2025-01-03", rates: { EUR: 1, CZK: 25 } }
+          check(board.answer.value === 500, "Currency result updates when rates arrive")
           board.filterBy("")
           break
         case 3:
