@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "foxems.switchboard",
   "name": "Switchboard",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "Foxems",
   "description": "A dock launcher for pinned apps, open windows, Omarchy actions and offline calculations.",
   "kinds": ["service", "menu"],

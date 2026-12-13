@@ -9,7 +9,7 @@ function load(name) {
   return context
 }
 
-const { place } = load("Placement")
+const { fit } = load("Placement")
 const { search } = load("Search")
 const labels = require("./i18n/cs.json")
 
@@ -29,17 +29,10 @@ test("window and action prefixes never leak unrelated matches", () => {
   assert.equal(lookup("edit")[0], app)
 })
 
-test("each dock edge clears the button and stays inside the work area", () => {
-  function at(edge, x, y, screen = "A") {
-    const slot = { screen, edge, x, y, width: 60, height: 60 }
-    const rect = place(1200, 800, 500, 400, 10, "A", [0, 40, 0, 0], slot)
-    return [rect.x, rect.y]
-  }
-  assert.deepEqual(at("bottom", 270, 740), [50, 330])
-  assert.deepEqual(at("top", 15, 40), [10, 110])
-  assert.deepEqual(at("left", 0, 140), [70, 50])
-  assert.deepEqual(at("right", 1140, 690), [630, 390])
-  assert.deepEqual(at("left", 0, 140, "B"), [350, 220])
-  const small = place(400, 400, 516, 506, 10, "A", [0, 28, 0, 0])
-  assert.deepEqual([small.width, small.height], [380, 352])
+test("centered panels fit even with asymmetric reserved edges", () => {
+  assert.equal(fit(2048, 608, 12), 608)
+  assert.equal(fit(1152, 596, 12, 30, 0), 596)
+  assert.equal(fit(480, 596, 12, 30, 0), 396)
+  assert.equal(fit(480, 596, 12, 0, 30), 396)
+  assert.equal(fit(0, 596, 12), 0)
 })

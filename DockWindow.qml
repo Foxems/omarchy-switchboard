@@ -649,13 +649,7 @@ PanelWindow {
         return
       }
       window.closeMenu()
-      if (window.dock) {
-        const corner = appsSlot.screenPoint({ x: 0, y: 0 })
-        window.dock.openApps({
-          screen: window.screen.name, edge: window.position,
-          x: corner.x, y: corner.y, width: appsSlot.width, height: appsSlot.height
-        })
-      }
+      if (window.dock) window.dock.openApps()
     }
 
     // A grid of app squares reads as "all apps" in any icon theme. Drawn

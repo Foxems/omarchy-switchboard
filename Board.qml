@@ -118,8 +118,12 @@ Rectangle {
     if (answer !== null) run(["wl-copy", "--", String(answer.value)])
   }
 
-  implicitWidth: Style.space(516)
-  implicitHeight: Style.space(506)
+  // Keep the panel stable while switching between pins, search and actions.
+  readonly property int pinColumns: Math.max(1, Math.min(4, Math.floor((width - gap * 4) / Style.space(128))))
+  readonly property int pinRows: Math.max(2, Math.min(4, Math.ceil(pins.length / pinColumns)))
+  readonly property int tileHeight: Style.space(90)
+  implicitWidth: Style.space(608)
+  implicitHeight: Style.space(506) + (pinRows - 2) * tileHeight
   color: ink.background
   radius: Style.cornerRadius
   border.width: Math.max(1, Style.space(2))
@@ -315,10 +319,10 @@ Rectangle {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: board.results
-        readonly property int columns: board.query ? 1 : Math.max(1, Math.floor(width / Style.space(108)))
+        readonly property int columns: board.query ? 1 : board.pinColumns
         cellWidth: Math.floor(width / columns)
         readonly property int listRows: Math.max(1, Math.round(height / Style.space(46)))
-        cellHeight: board.query ? Math.max(Style.space(40), Math.floor(height / listRows)) : Style.space(90)
+        cellHeight: board.query ? Math.max(Style.space(40), Math.floor(height / listRows)) : board.tileHeight
         delegate: Rectangle {
           id: tile
           required property var modelData
@@ -361,6 +365,8 @@ Rectangle {
             y: board.query ? (parent.height - height) / 2 : icon.y + icon.height + Style.space(8)
             width: parent.width - (board.query ? icon.width + detail.width + board.gap * 4 : Style.space(8))
             horizontalAlignment: board.query ? Text.AlignLeft : Text.AlignHCenter
+            fontSizeMode: board.query ? Text.FixedSize : Text.HorizontalFit
+            minimumPixelSize: Style.font.bodySmall
             text: tile.title
             color: tile.selected ? board.ink.selectedText : board.ink.text
           }

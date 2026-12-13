@@ -9,14 +9,8 @@ Item {
   property var shell
   property var service
   property bool opened: false
-  property var origin: null
 
   function open(payloadJson) {
-    try {
-      origin = JSON.parse(payloadJson || "{}")
-    } catch (error) {
-      origin = null
-    }
     opened = true
     board.focusSearch()
   }
@@ -40,13 +34,10 @@ Item {
 
     Board {
       id: board
-      readonly property var bounds: Placement.place(parent.width, parent.height,
-        implicitWidth, implicitHeight, gap, overlay.screen?.name,
-        overlay.targetMonitor?.lastIpcObject?.reserved, root.origin)
-      x: bounds.x
-      y: bounds.y
-      width: bounds.width
-      height: bounds.height
+      readonly property var reserved: overlay.targetMonitor?.lastIpcObject?.reserved || []
+      anchors.centerIn: parent
+      width: Placement.fit(parent.width, implicitWidth, gap, reserved[0], reserved[2])
+      height: Placement.fit(parent.height, implicitHeight, gap, reserved[1], reserved[3])
       library: root.shell ? root.shell.appLibrary : null
       dock: root.service
       onDismiss: root.shell.hide(root.shell.pluginId)

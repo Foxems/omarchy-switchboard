@@ -26,10 +26,10 @@ ShellRoot {
   FloatingWindow {
     visible: true
     implicitWidth: board.implicitWidth
-    implicitHeight: board.implicitHeight
+    implicitHeight: board.implicitHeight + board.tileHeight * 2
     Plugin.Board {
       id: board
-      anchors.fill: parent
+      anchors.centerIn: parent
       dock: host
       library: host
     }
@@ -41,6 +41,10 @@ ShellRoot {
   function hasPlainTitle(item) {
     if (item.text === "<b>Draft</b>" && item.textFormat === Text.PlainText) return true
     return item.children.some(child => hasPlainTitle(child))
+  }
+  function fitsNine(item) {
+    if (item instanceof GridView) return item.count === 9 && item.contentHeight <= item.height
+    return item.children.some(child => fitsNine(child))
   }
   Timer {
     property int step: 0
@@ -92,6 +96,12 @@ ShellRoot {
         case 5:
           if (host.menuPins.writing !== null) { step--; return }
           check(!host.menuPins.failed, "Pin writes complete")
+          host.apps = host.apps.concat(["Prism Launcher", "Chat", "Music", "Steam", "Notes", "Audio"]
+            .map(name => ({ entry: { id: name, name } })))
+          host.menuPins.custom = host.apps.map(row => row.entry.id)
+          break
+        case 6:
+          check(fitsNine(board), "The ninth pin must fit without scrolling")
           console.log("Switchboard smoke passed")
           Qt.quit()
         }

@@ -25,7 +25,7 @@ Switchboard targets **Omarchy 4.6.1** with the built-in dock enabled. If you alr
 omarchy plugin install https://github.com/Foxems/omarchy-switchboard.git --enable
 ```
 
-Click **Apps** to open Switchboard next to the dock button. Run `omarchy-shell omarchy.dock apps` for the centered keyboard view. The regular Omarchy menu keeps its own shortcut. Switchboard follows the shell's colors, type and spacing, with English and Czech labels.
+Click **Apps** or run `omarchy-shell omarchy.dock apps`. Both open Switchboard in the center of the focused screen. The grid grows to fit up to four rows of pins when space allows. The regular Omarchy menu keeps its own shortcut. Switchboard follows the shell's colors, type and spacing, with English and Czech labels.
 
 Already installed? Run `omarchy plugin update foxems.switchboard`. Your dock pins are the starting layout; you don't need to recreate them.
 
