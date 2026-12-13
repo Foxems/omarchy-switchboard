@@ -38,6 +38,7 @@
   "invalidCache": "Saved rates unreadable. Refresh to try again.",
   "cacheError": "Rates available for this session only.",
   "rateError": "Refresh failed. Any saved rates are unchanged.",
+  "oldRates": "These rates are at least a week old.",
   "fetching": "Loading…",
   "refreshRates": "Refresh ECB rates",
   "reverse": "Swap",

@@ -42,7 +42,9 @@ FileView {
 
   function save(value) {
     if (!ready) return
-    custom = validate(value)
+    const next = validate(value)
+    if (!failed && JSON.stringify(next) === JSON.stringify(custom)) return
+    custom = next
     if (!writing) flush()
   }
 }

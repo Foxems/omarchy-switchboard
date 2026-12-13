@@ -38,6 +38,7 @@
   "invalidCache": "Uložené kurzy nelze načíst. Obnov je.",
   "cacheError": "Kurzy jsou dostupné jen pro tuto relaci.",
   "rateError": "Aktualizace selhala. Uložené kurzy se nezměnily.",
+  "oldRates": "Kurzy jsou nejméně týden staré.",
   "fetching": "Načítání…",
   "refreshRates": "Obnovit kurzy ECB",
   "reverse": "Prohodit",

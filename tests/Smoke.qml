@@ -136,6 +136,21 @@ ShellRoot {
           check(!board.configuring, "Return to search")
           board.filterBy("1000 Kč")
           check(board.answer?.value === 40, "Custom currency applies immediately")
+          board.filterBy(Quickshell.env("TEST_PINS") + "/missing")
+          board.activate(board.results[0], true)
+          break
+        case 8:
+          check(board.missingFolder.endsWith("/missing"), "Detached folder cannot launch a terminal")
+          board.filterBy("~/Projects")
+          break
+        case 9:
+          events.keyClick(Qt.Key_P, Qt.ControlModifier, 0)
+          board.filterBy("projects")
+          check(board.results[0].entry.target.endsWith("/Projects"), "Search a pinned folder by name")
+          host.menuPins.save(["Files"])
+          break
+        case 10:
+          if (host.menuPins.writing !== null) { step--; return }
           console.log("Switchboard smoke passed")
           Qt.quit()
         }

@@ -4,10 +4,9 @@ const test = require("node:test")
 const vm = require("node:vm")
 
 const source = fs.readFileSync(`${__dirname}/Currency.js`, "utf8")
-const { parse, convert, readFeed, validate } = vm.runInNewContext(`${source}\n({parse, convert, readFeed, validate})`)
+const { parse, convert, readFeed, validate, stale, codes } = vm.runInNewContext(`${source}\n({parse, convert, readFeed, validate, stale, codes})`)
 const rates = { USD: 1.25, CZK: 25, GBP: 0.8 }
-const codes = "USD CZK GBP JPY DKK HUF PLN RON SEK CHF ISK NOK TRY AUD BRL CAD CNY HKD IDR".split(" ")
-const xml = `<gesmes:Envelope><Cube time='2025-01-03'>${codes.map(code =>
+const xml = `<gesmes:Envelope><Cube time='2025-01-03'>${codes.filter(code => code !== "EUR").map(code =>
   `<Cube currency='${code}' rate='${rates[code] || 10}'/>`).join("")}</Cube></gesmes:Envelope>`
 
 test("ECB cross-rates work with symbols, decimal commas, shorthand and Czech queries", () => {
@@ -17,7 +16,7 @@ test("ECB cross-rates work with symbols, decimal commas, shorthand and Czech que
   assert.equal(convert(parse("100 GBP to EUR"), table).value, 125)
   assert.equal(convert(parse("€20 usd"), table).value, 25)
   assert.equal(convert(parse("50 usd czk"), null), null)
-  assert.equal(convert(parse("50 usd sgd"), table), null)
+  assert.equal(convert(parse("50 usd sgd"), table).value, 400)
   for (const text of ["2048", "2 GB to MB", "100 EUR to BTC", "USD", "10 USD to USD", "5 USD;echo"]) {
     assert.equal(parse(text, "CZK"), null, text)
   }
@@ -26,6 +25,9 @@ test("ECB cross-rates work with symbols, decimal commas, shorthand and Czech que
 test("bad snapshots never replace cached reference rates", () => {
   const table = readFeed(xml)
   assert.equal(table.date, "2025-01-03")
+  assert.equal(stale(table.date, Date.parse("2025-01-06")), false)
+  assert.equal(stale(table.date, Date.parse("2025-01-10")), true)
+  assert.equal(readFeed(xml.replace("SGD", "ZZZ")), null)
   assert.equal(validate(JSON.parse(JSON.stringify(table))).rates.CZK, 25)
   assert.equal(validate({ ...table, date: "2025-02-30" }), null)
   assert.equal(validate({ ...table, rates: { ...table.rates, USD: "1.25" } }), null)

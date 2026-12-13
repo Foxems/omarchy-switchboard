@@ -25,12 +25,17 @@ function validate(table) {
   const rates = table.rates
   if (!rates || rates.EUR !== 1 || !rates.CZK || !rates.USD) return null
   const names = Object.keys(rates)
-  if (names.length < 20 || names.length > codes.length) return null
+  if (names.length !== codes.length) return null
   for (const name of names) {
     const rate = rates[name]
     if (!codes.includes(name) || !Number.isFinite(rate) || rate <= 0 || rate > 1e7) return null
   }
   return { date: table.date, rates }
+}
+
+function stale(date, now) {
+  // Weekends and bank holidays often span several publication days.
+  return now - Date.parse(date + "T00:00:00Z") >= 7 * 86400000
 }
 
 // Only extract the daily reference table; never interpret XML entities or markup.

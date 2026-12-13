@@ -20,6 +20,8 @@ Rectangle {
   readonly property var exchange: dock?.exchange
   readonly property var options: dock?.preferences?.values
   readonly property var pair: Currency.parse(query, options?.currency || "CZK")
+  readonly property bool oldRates: !!pair && !!exchange?.table && Currency.stale(exchange.table.date, Date.now())
+  readonly property string missingFolder: places.missing
   readonly property var answer: pair ? Currency.convert(pair, exchange?.table) : Calculator.solve(query)
   readonly property bool calculating: !!pair || answer !== null || query.startsWith("=")
   readonly property bool windowsOnly: query.startsWith("@")
@@ -492,8 +494,8 @@ Rectangle {
         }
         Label {
           Layout.alignment: Qt.AlignHCenter
-          visible: !!board.pair && !!board.exchange?.errorKey
-          text: visible ? tr.t(board.exchange.errorKey) : ""
+          visible: !!board.pair && (!!board.exchange?.errorKey || board.oldRates)
+          text: visible ? tr.t(board.exchange?.errorKey || "oldRates") : ""
           Layout.maximumWidth: board.width - board.gap * 4
           wrapMode: Text.Wrap
         }
