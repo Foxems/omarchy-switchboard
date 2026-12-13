@@ -20,6 +20,9 @@ Rectangle {
   property bool showAll: false
   property bool power: false
   property string pending: ""
+  property var contextEntry: null
+  property bool confirmRemoval: false
+  readonly property var menuPins: dock ? dock.menuPins : null
   property var catalog: []
   property var matches: []
   function refresh() {
@@ -31,11 +34,8 @@ Rectangle {
   }
   onLibraryChanged: refresh()
   onQueryChanged: refreshSearch()
-  readonly property var pins: {
-    if (!dock) return []
-    const byId = new Map(catalog.map(row => [row.entry.id, row]))
-    return dock.pinnedKeys.map(id => byId.get(id)).filter(Boolean)
-  }
+  readonly property var byId: new Map(catalog.map(row => [row.entry.id, row]))
+  readonly property var pins: menuPins ? menuPins.keys.map(id => byId.get(id)).filter(Boolean) : []
   readonly property var results: {
     if (!library || calculating || power) return []
     if (!query) return browsing ? catalog : pins
@@ -43,7 +43,11 @@ Rectangle {
   }
   Connections {
     target: board.library
-    function onAppsChanged() { board.refresh() }
+    function onAppsChanged() {
+      board.closeActions()
+      board.refresh()
+    }
+    function onRemovalNeedsTerminal() { board.dismiss() }
   }
   Translations { id: tr; directory: decodeURIComponent(Qt.resolvedUrl("i18n").toString()) }
 
@@ -59,12 +63,34 @@ Rectangle {
     dismiss()
   }
 
+  function openActions(entry) {
+    contextEntry = entry
+    openButton.forceActiveFocus()
+  }
+
+  function closeActions() {
+    confirmRemoval = false
+    contextEntry = null
+    focusSearch()
+  }
+
+  function movePin(from, to) {
+    if (browsing || !pins[from] || !pins[to] || from === to) return
+    grid.nextSelection = to
+    menuPins.move(pins[from].entry.id, pins[to].entry.id)
+  }
+
   function back() {
-    if (pending) pending = ""
+    if (confirmRemoval) {
+      confirmRemoval = false
+      openButton.forceActiveFocus()
+    } else if (contextEntry) closeActions()
+    else if (pending) pending = ""
     else if (power) power = false
     else if (search.text) search.clear()
     else if (showAll) showAll = false
-    else dismiss()
+    else { dismiss(); return }
+    if (!contextEntry) focusSearch()
   }
 
   function copyAnswer() {
@@ -93,10 +119,11 @@ Rectangle {
     property string glyph: ""
     property bool filled: false
     signal triggered()
+    opacity: enabled ? 1 : 0.45
     implicitWidth: caption.implicitWidth + board.gap * 2 + (glyph ? Style.space(26) : 0)
     implicitHeight: Style.space(36)
     radius: Style.cornerRadius
-    activeFocusOnTab: visible
+    activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: label
     Accessible.onPressAction: triggered()
@@ -137,6 +164,7 @@ Rectangle {
 
   Keys.onEscapePressed: back()
   ColumnLayout {
+    visible: !board.contextEntry
     anchors.fill: parent
     anchors.margins: board.gap * 2
     spacing: board.gap
@@ -188,8 +216,14 @@ Rectangle {
         }
         Keys.onPressed: event => {
           const key = Util.readingKey(event)
-          if (event.modifiers & Qt.ControlModifier && key === Qt.Key_P && grid.currentItem && board.dock) {
-            grid.currentItem.togglePin()
+          const entry = grid.currentItem?.entry
+          const ctrl = event.modifiers & Qt.ControlModifier
+          if (entry && (key === Qt.Key_Menu || (key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier))) {
+            board.openActions(entry)
+          } else if (ctrl && key === Qt.Key_P && entry && board.menuPins) {
+            board.menuPins.toggle(entry.id)
+          } else if (ctrl && !board.browsing && (key === Qt.Key_Left || key === Qt.Key_Right)) {
+            board.movePin(grid.currentIndex, grid.currentIndex + (key === Qt.Key_Left ? -1 : 1))
           } else if (key === Qt.Key_Up) grid.moveCurrentIndexUp()
           else if (key === Qt.Key_Down) grid.moveCurrentIndexDown()
           else if (!text && key === Qt.Key_Left) grid.currentIndex = Math.max(0, grid.currentIndex - 1)
@@ -226,9 +260,13 @@ Rectangle {
       Layout.fillHeight: true
       GridView {
         id: grid
+        property int nextSelection: 0
+        property int dropIndex: -1
         function resetSelection() {
-          currentIndex = count ? 0 : -1
-          positionViewAtBeginning()
+          currentIndex = Math.min(count - 1, nextSelection)
+          nextSelection = 0
+          if (currentIndex <= 0) positionViewAtBeginning()
+          else positionViewAtIndex(currentIndex, GridView.Contain)
         }
         onModelChanged: Qt.callLater(resetSelection)
         anchors.fill: parent
@@ -244,13 +282,13 @@ Rectangle {
           required property int index
           readonly property var entry: modelData.entry
           readonly property bool selected: GridView.isCurrentItem || mouse.containsMouse
-          readonly property bool pinned: !!board.dock && board.dock.isPinned(entry.id)
-          function togglePin() {
-            if (board.dock) board.dock.setPinned(entry.id, !pinned)
-          }
+          readonly property bool pinned: !!board.menuPins && board.menuPins.keys.includes(entry.id)
           width: grid.cellWidth
           height: grid.cellHeight
           radius: Style.cornerRadius
+          border.color: board.ink.border
+          border.width: grid.dropIndex === index ? 2 : 0
+          opacity: mouse.moving && mouse.pressed ? 0.5 : 1
           color: selected ? board.ink.selectedBackground : "transparent"
           Image {
             id: icon
@@ -284,9 +322,30 @@ Rectangle {
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            cursorShape: Qt.PointingHandCursor
+            property point start
+            property bool moving: false
+            preventStealing: !board.browsing
+            cursorShape: moving && pressed ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+            onPressed: event => {
+              start = Qt.point(event.x, event.y)
+              moving = false
+            }
+            onPositionChanged: event => {
+              if (board.browsing || !(pressedButtons & Qt.LeftButton)) return
+              if (!moving && Math.hypot(event.x - start.x, event.y - start.y) < Qt.styleHints.startDragDistance) return
+              moving = true
+              const point = mapToItem(grid.contentItem, event.x, event.y)
+              grid.dropIndex = grid.indexAt(point.x, point.y)
+            }
+            onCanceled: { moving = false; grid.dropIndex = -1 }
+            onReleased: {
+              const target = grid.dropIndex
+              grid.dropIndex = -1
+              if (moving) board.movePin(tile.index, target)
+            }
             onClicked: event => {
-              if (event.button === Qt.RightButton) tile.togglePin()
+              if (moving) return
+              if (event.button === Qt.RightButton) board.openActions(tile.entry)
               else board.launch(tile.entry)
             }
           }
@@ -364,7 +423,7 @@ Rectangle {
       Layout.fillWidth: true
       opacity: 0.65
       font.pixelSize: Style.font.bodySmall
-      text: tr.t("hint")
+      text: board.menuPins?.failed ? tr.t("pinError") : tr.t("hint")
     }
     RowLayout {
       visible: !board.power && board.height >= Style.space(400)
@@ -410,6 +469,79 @@ Rectangle {
           board.focusSearch()
         }
       }
+    }
+  }
+
+  ColumnLayout {
+    anchors.centerIn: parent
+    width: Math.min(parent.width - board.gap * 4, Style.space(312))
+    spacing: Style.space(8)
+    visible: !!board.contextEntry
+    readonly property string appId: board.contextEntry?.id || ""
+    id: actions
+    Label {
+      Layout.fillWidth: true
+      horizontalAlignment: Text.AlignHCenter
+      font.pixelSize: Style.font.heading
+      font.bold: true
+      text: board.contextEntry && board.library ? board.library.entryName(board.contextEntry) : ""
+    }
+    Label {
+      Layout.fillWidth: true
+      horizontalAlignment: Text.AlignHCenter
+      opacity: 0.7
+      text: board.confirmRemoval ? tr.t("removeConfirm") : actions.appId
+      wrapMode: Text.Wrap
+      maximumLineCount: 2
+    }
+    Action {
+      id: openButton
+      Layout.fillWidth: true
+      visible: !board.confirmRemoval
+      label: tr.t("open")
+      filled: true
+      onTriggered: board.launch(board.contextEntry)
+    }
+    Action {
+      Layout.fillWidth: true
+      visible: !board.confirmRemoval
+      enabled: !!board.menuPins?.ready
+      label: tr.t(board.menuPins?.keys.includes(actions.appId) ? "unpinMenu" : "pinMenu")
+      filled: true
+      onTriggered: {
+        board.menuPins.toggle(actions.appId)
+        board.closeActions()
+      }
+    }
+    Action {
+      Layout.fillWidth: true
+      visible: !board.confirmRemoval
+      label: tr.t(board.dock?.isPinned(actions.appId) ? "unpinDock" : "pinDock")
+      filled: true
+      onTriggered: {
+        board.dock.setPinned(actions.appId, !board.dock.isPinned(actions.appId))
+        board.closeActions()
+      }
+    }
+    Action {
+      Layout.fillWidth: true
+      label: tr.t(board.confirmRemoval ? "removeNow" : "remove")
+      filled: true
+      onTriggered: {
+        if (!board.confirmRemoval) {
+          board.confirmRemoval = true
+          cancelButton.forceActiveFocus()
+          return
+        }
+        board.library.remove(actions.appId, board.library.entryName(board.contextEntry))
+        board.closeActions()
+      }
+    }
+    Action {
+      id: cancelButton
+      Layout.fillWidth: true
+      label: tr.t("cancel")
+      onTriggered: board.closeActions()
     }
   }
 }

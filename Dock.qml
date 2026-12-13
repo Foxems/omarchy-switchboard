@@ -313,6 +313,7 @@ Item {
   }
 
   readonly property var pinnedKeys: root.pendingPins || DockModel.pinnedIds(root.dockConfig, root.defaultDockConfig)
+  readonly property MenuPins menuPins: MenuPins { defaults: root.pinnedKeys }
 
   function isPinned(key) {
     return root.pinnedKeys.indexOf(key) >= 0
