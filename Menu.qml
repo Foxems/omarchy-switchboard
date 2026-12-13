@@ -2,14 +2,21 @@ import QtQuick
 import Quickshell.Wayland
 import qs.Commons as Commons
 import qs.Ui
+import "Placement.js" as Placement
 
 Item {
   id: root
   property var shell
   property var service
   property bool opened: false
+  property var origin: null
 
   function open(payloadJson) {
+    try {
+      origin = JSON.parse(payloadJson || "{}")
+    } catch (error) {
+      origin = null
+    }
     opened = true
     board.focusSearch()
   }
@@ -17,6 +24,7 @@ Item {
   function close() { opened = false }
 
   OverlayWindow {
+    id: overlay
     shown: root.opened
     WlrLayershell.namespace: "omarchy-dock-apps"
 
@@ -32,9 +40,13 @@ Item {
 
     Board {
       id: board
-      anchors.centerIn: parent
-      width: Math.min(implicitWidth, parent.width - 24)
-      height: Math.min(implicitHeight, parent.height - 24)
+      readonly property var bounds: Placement.place(parent.width, parent.height,
+        implicitWidth, implicitHeight, gap, overlay.screen?.name,
+        overlay.targetMonitor?.lastIpcObject?.reserved, root.origin)
+      x: bounds.x
+      y: bounds.y
+      width: bounds.width
+      height: bounds.height
       library: root.shell ? root.shell.appLibrary : null
       dock: root.service
       onDismiss: root.shell.hide(root.shell.pluginId)

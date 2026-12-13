@@ -308,8 +308,8 @@ Item {
     for (var i = 0; i < windows.length; i++) windows[i].toplevel.close()
   }
 
-  function openApps() {
-    shell.toggle(shell.pluginId, "{}")
+  function openApps(anchor) {
+    shell.toggle(shell.pluginId, JSON.stringify(anchor || {}))
   }
 
   readonly property var pinnedKeys: root.pendingPins || DockModel.pinnedIds(root.dockConfig, root.defaultDockConfig)
