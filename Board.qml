@@ -206,8 +206,9 @@ Rectangle {
     sourceComponent: PreferencesPage {
       strings: tr
       store: board.dock.preferences
-      version: board.dock.manifest?.version || ""
+      version: board.dock.runningVersion || ""
       onDone: board.back()
+      onRestartRequested: board.run(["omarchy", "restart", "shell"])
     }
   }
   Keys.onEscapePressed: back()

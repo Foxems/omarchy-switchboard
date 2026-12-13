@@ -13,11 +13,15 @@ with tempfile.TemporaryDirectory() as directory:
     work = Path(directory)
     shutil.copytree(shell / "Commons", work / "Commons")
     shutil.copytree(repo / "i18n", work / "plugin/i18n")
+    version = json.loads((repo / "manifest.json").read_text())["version"]
+    if f'property string runningVersion: "{version}"' not in (repo / "Dock.qml").read_text():
+        raise SystemExit("Dock version must match manifest.json")
+    shutil.copy(repo / "manifest.json", work / "plugin")
     for pattern in ("*.js", "*.qml"):
         for source in repo.glob(pattern):
             shutil.copy(source, work / "plugin")
     shutil.copy(repo / "tests/Smoke.qml", work / "shell.qml")
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", TEST_VERSION=version,
                XDG_CONFIG_HOME=directory, XDG_CACHE_HOME=directory, TEST_PINS=str(work / "pins.json"))
     env.pop("WAYLAND_DISPLAY", None)
     result = subprocess.run(["qs", "--no-color", "-p", directory], env=env, timeout=10,

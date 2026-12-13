@@ -15,7 +15,7 @@ ShellRoot {
   property var preferences: Plugin.Preferences {
     path: Quickshell.env("XDG_CONFIG_HOME") + "/settings.json"
   }
-  property var manifest: ({ version: "test" })
+  property string runningVersion: "test"
   property var itemsByKey: ({ Editor: host.items[0] })
   property var menuPins: Plugin.MenuPins {
     path: Quickshell.env("TEST_PINS")
@@ -51,6 +51,9 @@ ShellRoot {
   function fitsNine(item) {
     if (item instanceof GridView) return item.count === 9 && item.contentHeight <= item.height
     return item.children.some(child => fitsNine(child))
+  }
+  function hasVersionMismatch(item) {
+    return item.mismatch === true || item.children.some(child => hasVersionMismatch(child))
   }
   Timer {
     property int step: 0
@@ -136,6 +139,9 @@ ShellRoot {
           break
         case 7:
           if (host.preferences.writing !== null) { step--; return }
+          check(hasVersionMismatch(board), "Loaded QML differs from installed version")
+          host.runningVersion = Quickshell.env("TEST_VERSION")
+          check(!hasVersionMismatch(board), "Matching versions do not offer restart")
           events.keyClick(Qt.Key_Escape, 0, 0)
           check(!board.configuring, "Return to search")
           board.filterBy("1000 Kč")

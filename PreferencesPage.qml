@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Io
 import qs.Commons
 import "Currency.js" as Currency
 
@@ -9,11 +10,37 @@ ColumnLayout {
   required property var store
   required property string version
   signal done()
+  signal restartRequested()
+  property string installed: ""
+  property bool readFailed: false
+  property bool confirmingRestart: false
+  readonly property bool mismatch: !!installed && !!version && installed !== version
   property bool choosingCurrency: false
   spacing: Style.space(12)
 
+  FileView {
+    path: decodeURIComponent(Qt.resolvedUrl("manifest.json").toString().slice(7))
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoadFailed: page.readFailed = true
+    onLoaded: {
+      try {
+        const manifest = JSON.parse(text())
+        if (manifest.id !== "foxems.switchboard" || typeof manifest.version !== "string" || !manifest.version)
+          throw new Error("Invalid manifest")
+        page.installed = manifest.version
+        page.readFailed = false
+      } catch (error) {
+        page.readFailed = true
+      }
+      page.confirmingRestart = false
+    }
+  }
+
   function back() {
-    if (choosingCurrency) {
+    if (confirmingRestart) confirmingRestart = false
+    else if (choosingCurrency) {
       choosingCurrency = false
       currencyButton.forceActiveFocus()
     } else done()
@@ -29,13 +56,44 @@ ColumnLayout {
     }
     Label {
       visible: !page.choosingCurrency
-      text: page.version
+      text: page.strings.t("runningVersion").arg(page.version)
       opacity: 0.65
     }
     Action {
       label: page.strings.t("back")
       focus: true
       onTriggered: page.back()
+    }
+  }
+  RowLayout {
+    Layout.fillWidth: true
+    visible: !page.choosingCurrency
+    Label {
+      Layout.fillWidth: true
+      text: page.readFailed ? page.strings.t("versionError") : !page.installed ? ""
+        : page.strings.t(page.mismatch ? "restartNeeded" : "installedVersion").arg(page.installed)
+      wrapMode: Text.Wrap
+    }
+    Action {
+      visible: page.mismatch && !page.readFailed && !page.confirmingRestart
+      label: page.strings.t("restartShell")
+      filled: true
+      onTriggered: {
+        page.confirmingRestart = true
+        cancelRestart.forceActiveFocus()
+      }
+    }
+    Action {
+      id: cancelRestart
+      visible: page.confirmingRestart
+      label: page.strings.t("cancel")
+      onTriggered: page.back()
+    }
+    Action {
+      visible: page.confirmingRestart && page.mismatch && !page.readFailed
+      label: page.strings.t("confirmRestart")
+      filled: true
+      onTriggered: page.restartRequested()
     }
   }
 
