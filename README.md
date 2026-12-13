@@ -19,10 +19,10 @@
 
 ## Install
 
-Switchboard targets **Omarchy 4.6.1** with the built-in dock enabled. If you already use a replacement dock, switch back to the original first. This private repository requires GitHub access and a working SSH key.
+Switchboard targets **Omarchy 4.6.1** with the built-in dock enabled. If you already use a replacement dock, switch back to the original first.
 
 ```sh
-omarchy plugin add git@github.com:Foxems/omarchy-switchboard.git --enable
+omarchy plugin install https://github.com/Foxems/omarchy-switchboard.git --enable
 ```
 
 Click **Apps** on the dock or run `omarchy-shell omarchy.dock apps`. The regular Omarchy menu keeps its own shortcut. Switchboard follows the shell's colors, type and spacing, with English and Czech labels.
