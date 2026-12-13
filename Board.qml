@@ -15,7 +15,7 @@ Rectangle {
   readonly property var ink: Commons.Color.menu
   readonly property int gap: Style.space(12)
   readonly property string query: search.text.trim()
-  readonly property var answer: Calculator.calculate(query)
+  readonly property var answer: Calculator.solve(query)
   readonly property bool calculating: answer !== null || query.startsWith("=")
   readonly property bool windowsOnly: query.startsWith("@")
   readonly property bool actionsOnly: query.startsWith(">")
@@ -115,7 +115,7 @@ Rectangle {
   }
 
   function copyAnswer() {
-    if (answer !== null) run(["wl-copy", "--", String(answer)])
+    if (answer !== null) run(["wl-copy", "--", String(answer.value)])
   }
 
   implicitWidth: Style.space(516)
@@ -439,7 +439,11 @@ Rectangle {
         spacing: board.gap
         Label {
           Layout.alignment: Qt.AlignHCenter
-          text: board.answer === null ? tr.t("invalid") : Commons.I18n.formatNumber(board.answer)
+          text: board.answer === null ? tr.t("invalid")
+            : Commons.I18n.formatNumber(board.answer.value) + (board.answer.symbol ? " " + board.answer.symbol : "")
+          Layout.maximumWidth: board.width - board.gap * 4
+          fontSizeMode: Text.HorizontalFit
+          minimumPixelSize: Style.font.body
           font.pixelSize: Style.font.display
           color: board.ink.selectedText
         }

@@ -4,7 +4,7 @@ const test = require("node:test")
 const vm = require("node:vm")
 
 const source = fs.readFileSync(`${__dirname}/Calculator.js`, "utf8")
-const calculate = vm.runInNewContext(`${source}\ncalculate`)
+const { calculate, solve } = vm.runInNewContext(`${source}\n({calculate, solve})`)
 
 test("precedence, signs, percentage and decimal separators", () => {
   assert.equal(calculate("(48 + 12) * 1.21"), 72.6)
@@ -13,6 +13,34 @@ test("precedence, signs, percentage and decimal separators", () => {
   assert.equal(calculate("18 / 3 / 2 + .5"), 3.5)
   assert.equal(calculate("0.1 + 0.2"), 0.3)
   assert.equal(calculate("2-2"), 0)
+})
+
+test("powers associate right, percentages distinguish rates from products", () => {
+  assert.equal(calculate("2^3^2"), 512)
+  assert.equal(calculate("-2^2"), -4)
+  assert.equal(calculate("sqrt(9 + 16) * 2^-1"), 2.5)
+  assert.equal(calculate("15% of 240"), 36)
+  assert.equal(calculate("1200 - 15%"), 1020)
+  assert.equal(calculate("100 + 5% + 5%"), 110.25)
+  assert.equal(calculate("10 + 20 * 50%"), 20)
+  for (const bad of ["sqrt(-1)", "2^", "2^1024", "sqrt9", "1/0", "123% of"]) {
+    assert.equal(calculate(bad), null, bad)
+  }
+})
+
+test("offline conversions validate dimensions and preserve target units", () => {
+  for (const [input, expected, symbol] of [
+    ["2.5 GiB to MiB", 2560, "MiB"], ["5 gb to mb", 5000, "MB"],
+    ["32°F to °C", 0, "C"], ["= -40 c to f", -40, "F"], ["6 ft in cm", 182.88, "cm"],
+    ["5400 seconds to hours", 1.5, "h"], ["1,5kg na g", 1500, "g"]
+  ]) {
+    const result = solve(input)
+    assert.equal(result.value, expected, input)
+    assert.equal(result.symbol, symbol)
+  }
+  for (const bad of ["2 kg to m", "5 in", "1 foo to bar", "GB to MiB", "1 B to s"]) {
+    assert.equal(solve(bad), null, bad)
+  }
 })
 
 test("app searches, malformed expressions and non-finite results stay out of the clipboard", () => {
