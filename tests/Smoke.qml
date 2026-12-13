@@ -81,6 +81,11 @@ ShellRoot {
           check(board.pair && !host.exchange.busy && !board.answer, "Currency search alone stays offline")
           host.exchange.table = { date: "2025-01-03", rates: { EUR: 1, CZK: 25 } }
           check(board.answer.value === 500, "Currency result updates when rates arrive")
+          board.filterBy("?color")
+          board.activate(board.results[0], false)
+          check(board.answer?.swatch === "#E95438", "Example inserts an editable color")
+          board.filterBy("3840x2160")
+          check(board.answerText() === "16:9", "Aspect ratios stay textual")
           board.filterBy("")
           break
         case 3:

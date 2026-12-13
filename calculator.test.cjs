@@ -6,6 +6,22 @@ const vm = require("node:vm")
 const source = fs.readFileSync(`${__dirname}/Calculator.js`, "utf8")
 const { calculate, solve } = vm.runInNewContext(`${source}\n({calculate, solve})`)
 
+test("developer formats keep their prefix, precision and input boundaries", () => {
+  assert.equal(solve("2560x1440").value, "16:9")
+  assert.equal(solve("1920:1200").value, "8:5")
+  assert.equal(solve("1.25 rem to px").value, 20)
+  assert.equal(solve("255 to hex").value, "0xFF")
+  assert.equal(solve("0xff").value, "255")
+  assert.equal(solve("0x10").value, "16")
+  assert.equal(solve("0B1010 to binary").value, "0b1010")
+  assert.equal(solve("rgb(233, 84, 56)").swatch, "#E95438")
+  assert.equal(solve("#0f0").alternatives[1], "hsl(120, 100%, 50%)")
+  assert.equal(solve("#fff").alternatives[0], "rgb(255, 255, 255)")
+  for (const text of ["0:1", "0x", "9007199254740992 to hex", "rgb(256,0,0)", "#11", "2048"]) {
+    assert.equal(solve(text), null, text)
+  }
+})
+
 test("precedence, signs, percentage and decimal separators", () => {
   assert.equal(calculate("(48 + 12) * 1.21"), 72.6)
   assert.equal(calculate("240 * 15%"), 36)

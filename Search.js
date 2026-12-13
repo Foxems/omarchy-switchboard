@@ -14,6 +14,17 @@ function normalize(text) {
   return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
 }
 
+function examples(query, translate) {
+  const filter = normalize(query.slice(1).trim())
+  return [
+    ["currency", "€25 to CZK"], ["color", "#e95438"], ["ratio", "2560:1440"],
+    ["base", "255 to hex"], ["css", "24 px to rem"], ["discount", "1200 - 15%"],
+    ["storage", "2.5 GiB to MiB"], ["temperature", "32 F to C"],
+    ["windows", "@"], ["actions", ">"]
+  ].map(([key, example]) => ({ title: example, example, detail: translate(key), glyph: "" }))
+    .filter(row => normalize(row.detail + " " + row.example).includes(filter))
+}
+
 function search(query, apps, items, byId, translate) {
   const windowsOnly = query.startsWith("@")
   const actionsOnly = query.startsWith(">")

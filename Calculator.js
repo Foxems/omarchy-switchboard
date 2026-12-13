@@ -11,6 +11,9 @@ group({ g: 1, mg: 0.001, kg: 1000, lb: 453.59237, oz: 28.349523125 })
 group({ s: 1, ms: 0.001, min: 60, h: 3600, d: 86400 })
 group({ B: 1, kB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12, KiB: 1024, MiB: 1024 ** 2, GiB: 1024 ** 3, TiB: 1024 ** 4 })
 group({ C: 1, F: 5 / 9 })
+group({ px: 1, rem: 16 })
+group({ L: 1, mL: 0.001, gal: 3.785411784 })
+group({ mph: 1.609344, kph: 1 })
 const timeNames = new Map([["second", "s"], ["minute", "min"], ["hour", "h"], ["day", "d"]])
 
 function unit(name) {
@@ -22,8 +25,48 @@ function rounded(value) {
   return Number.isFinite(value) ? Number(value.toPrecision(15)) : null
 }
 
+function colorResult(text) {
+  const hex = /^#([a-f\d]{3}|[a-f\d]{6})$/i.exec(text)
+  const rgb = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i.exec(text)
+  if (!hex && !rgb) return null
+  const bytes = rgb ? rgb.slice(1).map(Number)
+    : hex[1].match(hex[1].length === 3 ? /./g : /../g).map(part => parseInt(part.padEnd(2, part), 16))
+  if (bytes.some(c => c > 255)) return null
+  const swatch = "#" + bytes.map(c => c.toString(16).padStart(2, "0")).join("").toUpperCase()
+  const [r, g, b] = bytes.map(c => c / 255)
+  const high = Math.max(r, g, b)
+  const low = Math.min(r, g, b)
+  const delta = high - low
+  const light = (high + low) / 2
+  const sat = delta ? delta / (1 - Math.abs(2 * light - 1)) : 0
+  const hue = !delta ? 0 : high === r ? (g - b) / delta : high === g ? (b - r) / delta + 2 : (r - g) / delta + 4
+  const hsl = `hsl(${Math.round(hue * 60 + 360) % 360}, ${Math.round(sat * 100)}%, ${Math.round(light * 100)}%)`
+  return { value: swatch, swatch, alternatives: [`rgb(${bytes.join(", ")})`, hsl] }
+}
+
+function developerResult(text) {
+  if (/^(#|rgb\()/i.test(text)) return colorResult(text)
+  const ratio = /^([1-9]\d{0,7})\s*[:x×]\s*([1-9]\d{0,7})$/i.exec(text)
+  if (ratio) {
+    const width = Number(ratio[1])
+    const height = Number(ratio[2])
+    let a = width, b = height
+    while (b) [a, b] = [b, a % b]
+    return { value: `${width / a}:${height / a}` }
+  }
+  const base = /^(0x[\da-f]+|0b[01]+|\d+)(?:\s+(?:to|in|na)\s+(hex|bin(?:ary)?|dec(?:imal)?))?$/i.exec(text)
+  if (!base || (!base[2] && /^\d+$/.test(base[1]))) return null
+  const n = Number(base[1])
+  if (!Number.isSafeInteger(n)) return null
+  const values = { dec: String(n), hex: "0x" + n.toString(16).toUpperCase(), bin: "0b" + n.toString(2) }
+  const value = values[(base[2] || "dec").toLowerCase().slice(0, 3)]
+  return { value, alternatives: Object.values(values).filter(other => other !== value) }
+}
+
 function solve(input) {
   if (input.length > 128) return null
+  const developer = developerResult(input.trim().replace(/^=\s*/, ""))
+  if (developer) return developer
   const conversion = /^=?\s*([+-]?(?:\d+[.,]?\d*|[.,]\d+))\s*(°?[a-z]+)\s+(?:to|in|na)\s+(°?[a-z]+)$/i.exec(input.trim())
   if (!conversion) {
     const value = calculate(input)

@@ -22,6 +22,7 @@ Rectangle {
   readonly property bool calculating: !!pair || answer !== null || query.startsWith("=")
   readonly property bool windowsOnly: query.startsWith("@")
   readonly property bool actionsOnly: query.startsWith(">")
+  readonly property bool help: query.startsWith("?")
   readonly property bool browsing: showAll || query !== "" || !pins.length
   property bool showAll: false
   property bool power: false
@@ -36,7 +37,7 @@ Rectangle {
     refreshSearch()
   }
   function refreshSearch() {
-    matches = library && query && !calculating && !windowsOnly && !actionsOnly ? library.sortedEntries(query) : []
+    matches = library && query && !calculating && !windowsOnly && !actionsOnly && !help ? library.sortedEntries(query) : []
   }
   onLibraryChanged: refresh()
   onQueryChanged: refreshSearch()
@@ -45,6 +46,7 @@ Rectangle {
   readonly property var results: {
     if (!library || calculating || power) return []
     if (!query) return browsing ? catalog : pins
+    if (help) return Search.examples(query, key => tr.t(key))
     return Search.search(query, matches, dock?.items || [], byId, key => tr.t(key))
   }
   Connections {
@@ -71,7 +73,8 @@ Rectangle {
 
   function activate(row, newWindow) {
     if (!row) return
-    if (row.command) run(row.command)
+    if (row.example) filterBy(row.example)
+    else if (row.command) run(row.command)
     else if (row.win) {
       if (newWindow && row.app) launch(row.app)
       else if (row.win.toplevel) {
@@ -119,6 +122,12 @@ Rectangle {
 
   function copyAnswer() {
     if (answer !== null) run(["wl-copy", "--", String(answer.value)])
+  }
+
+  function answerText() {
+    if (!answer) return tr.t(!pair ? "invalid" : exchange?.table ? "unavailable" : "needRates")
+    if (typeof answer.value === "string") return answer.value
+    return Commons.I18n.formatNumber(answer.value, answer.decimals) + (answer.symbol ? " " + answer.symbol : "")
   }
 
   // Keep the panel stable while switching between pins, search and actions.
@@ -275,6 +284,7 @@ Rectangle {
         font.bold: true
         font.pixelSize: Style.font.title
         text: board.power ? tr.t("power") : board.pair ? tr.t("currency") : board.calculating ? tr.t("calc")
+          : board.help ? tr.t("examples")
           : board.windowsOnly ? tr.t("windows") : board.actionsOnly ? tr.t("actions")
           : board.query ? tr.t("results") : tr.t(board.browsing ? "all" : "pins")
       }
@@ -383,7 +393,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             font.pixelSize: Style.font.bodySmall
             opacity: 0.75
-            text: !board.query || board.actionsOnly ? "" : tile.win
+            text: !board.query || board.actionsOnly ? "" : tile.modelData.detail ? tile.modelData.detail : tile.win
               ? (tile.win.minimized ? tr.t("minimized") : tr.t("workspace").arg(Commons.I18n.formatNumber(tile.win.workspaceId)))
               : tile.modelData.command ? tr.t("action") : tr.t(tile.pinned ? "pins" : "app")
           }
@@ -448,15 +458,34 @@ Rectangle {
         anchors.centerIn: parent
         visible: !board.power && board.calculating
         spacing: board.gap
+        Rectangle {
+          Layout.alignment: Qt.AlignHCenter
+          visible: !!board.answer?.swatch
+          implicitWidth: Style.space(112)
+          implicitHeight: Style.space(44)
+          radius: Style.cornerRadius
+          color: board.answer?.swatch || "transparent"
+          border.color: Util.alpha(board.ink.text, 0.35)
+        }
         Label {
           Layout.alignment: Qt.AlignHCenter
-          text: board.answer === null ? (!board.pair ? tr.t("invalid") : board.exchange?.table ? tr.t("unavailable") : tr.t("needRates"))
-            : Commons.I18n.formatNumber(board.answer.value, board.answer.decimals) + (board.answer.symbol ? " " + board.answer.symbol : "")
+          text: board.answerText()
           Layout.maximumWidth: board.width - board.gap * 4
           fontSizeMode: Text.HorizontalFit
           minimumPixelSize: Style.font.body
           font.pixelSize: Style.font.display
           color: board.ink.selectedText
+        }
+        Repeater {
+          model: board.answer?.alternatives || []
+          Action {
+            required property string modelData
+            Layout.alignment: Qt.AlignHCenter
+            Layout.maximumWidth: board.width - board.gap * 4
+            label: modelData
+            glyph: ""
+            onTriggered: board.run(["wl-copy", "--", modelData])
+          }
         }
         Label {
           Layout.alignment: Qt.AlignHCenter
@@ -542,7 +571,7 @@ Rectangle {
       opacity: 0.65
       font.pixelSize: Style.font.bodySmall
       text: board.menuPins?.failed ? tr.t("pinError")
-        : board.windowsOnly ? tr.t("windowHint") : board.actionsOnly ? tr.t("actionHint") : tr.t("hint")
+        : board.help ? tr.t("exampleHint") : board.windowsOnly ? tr.t("windowHint") : board.actionsOnly ? tr.t("actionHint") : tr.t("hint")
     }
     RowLayout {
       visible: !board.power && board.height >= Style.space(400)
@@ -579,6 +608,15 @@ Rectangle {
         onTriggered: board.run(["xdg-open", Quickshell.env("HOME")])
       }
       Item { Layout.fillWidth: true }
+      Action {
+        label: tr.t("examples")
+        visible: board.width >= Style.space(440)
+        onTriggered: {
+          board.power = false
+          board.pending = ""
+          board.filterBy("?")
+        }
+      }
       Action {
         label: tr.t("power")
         glyph: ""
