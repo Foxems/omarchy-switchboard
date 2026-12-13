@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <b>From the dock to your project in one click.</b><br>
-  Pin apps, folders and links. Switch windows, check a price or copy a color without opening another app.
+  <b>A replacement for the Omarchy dock's Apps menu.</b><br>
+  Pin a project folder next to its GitHub repo, open a terminal there or find a window on another workspace.
 </p>
 
 <p align="center">

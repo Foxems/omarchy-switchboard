@@ -5,7 +5,7 @@
   "version": "0.4.0",
   "license": "MIT",
   "author": "Foxems",
-  "description": "A centered launcher for apps, projects, windows, Omarchy actions and conversions with optional ECB rates.",
+  "description": "Replaces the dock's Apps menu. Pin folders and websites alongside apps, find windows across workspaces, and run calculations without leaving the launcher.",
   "kinds": ["service", "menu"],
   "entryPoints": { "service": "Dock.qml", "menu": "Menu.qml" },
   "omarchy": { "clonedFrom": "omarchy.dock" }
