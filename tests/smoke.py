@@ -1,0 +1,28 @@
+"""Exercise Board.qml without loading a dock, a layer surface or the live plugin."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+
+repo = Path(__file__).resolve().parents[1]
+shell = Path(os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")) / "shell"
+with tempfile.TemporaryDirectory() as directory:
+    work = Path(directory)
+    shutil.copytree(shell / "Commons", work / "Commons")
+    shutil.copytree(repo / "i18n", work / "plugin/i18n")
+    for source in ("Board.qml", "MenuPins.qml", "Calculator.js", "Search.js"):
+        shutil.copy(repo / source, work / "plugin")
+    shutil.copy(repo / "tests/Smoke.qml", work / "shell.qml")
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
+               XDG_CONFIG_HOME=directory, TEST_PINS=str(work / "pins.json"))
+    env.pop("WAYLAND_DISPLAY", None)
+    result = subprocess.run(["qs", "--no-color", "-p", directory], env=env, timeout=10,
+                            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if result.returncode or "Switchboard smoke passed" not in result.stdout or "WARN qml" in result.stdout:
+        raise SystemExit(result.stdout)
+    if json.loads((work / "pins.json").read_text()) != ["Files"]:
+        raise SystemExit("The last pin edit was not saved")
+    print("Switchboard smoke passed")

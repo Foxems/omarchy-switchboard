@@ -1,0 +1,104 @@
+import QtQuick
+import QtTest
+import Quickshell
+import "plugin" as Plugin
+
+ShellRoot {
+  id: host
+  signal removalNeedsTerminal()
+  property var apps: ["Files", "Editor", "Browser"].map(name => ({ entry: { id: name, name } }))
+  property var items: [{ key: "Editor", windows: [
+    { workspaceId: 1, toplevel: { title: "Notes" } },
+    { workspaceId: 2, toplevel: { title: "<b>Draft</b>" } }
+  ] }]
+  property var menuPins: Plugin.MenuPins {
+    path: Quickshell.env("TEST_PINS")
+    defaults: host.apps.map(row => row.entry.id)
+  }
+  property string activated: ""
+  function isPinned(id) { return false }
+  function entryName(entry) { return entry.name }
+  function iconSource(icon) { return "" }
+  function sortedEntries(query) { return apps.filter(row => row.entry.id.includes(query)) }
+  function launch(id, name) { activated = id }
+  function bringForward(win) { activated = win.toplevel.title }
+
+  FloatingWindow {
+    visible: true
+    implicitWidth: board.implicitWidth
+    implicitHeight: board.implicitHeight
+    Plugin.Board {
+      id: board
+      anchors.fill: parent
+      dock: host
+      library: host
+    }
+  }
+  TestEvent { id: events }
+  function check(ok, reason) {
+    if (!ok) throw Error(reason)
+  }
+  function hasPlainTitle(item) {
+    if (item.text === "<b>Draft</b>" && item.textFormat === Text.PlainText) return true
+    return item.children.some(child => hasPlainTitle(child))
+  }
+  Timer {
+    property int step: 0
+    interval: 100
+    running: true
+    repeat: true
+    onTriggered: {
+      try {
+        switch (step++) {
+        case 0:
+          board.focusSearch()
+          check(host.menuPins.ready && board.pins.length === 3, "Initial dock fallback")
+          events.keyClick(Qt.Key_Right, Qt.ControlModifier, 0)
+          break
+        case 1:
+          check(board.pins[0].entry.id === "Editor", "Keyboard reordering")
+          events.keyClick(Qt.Key_F10, Qt.ShiftModifier, 0)
+          check(board.contextEntry?.id === "Files", "Selection follows moved app")
+          events.keyClick(Qt.Key_Escape, 0, 0)
+          check(!board.contextEntry, "Escape dismisses actions")
+          board.filterBy("@")
+          break
+        case 2:
+          check(hasPlainTitle(board), "Window titles must be plain text")
+          events.keyClick(Qt.Key_Down, 0, 0)
+          events.keyClick(Qt.Key_Return, 0, 0)
+          check(host.activated === "<b>Draft</b>", "Switch to selected window")
+          events.keyClick(Qt.Key_Return, Qt.ShiftModifier, 0)
+          check(host.activated === "Editor", "Open a new instance")
+          board.filterBy("2.5 GiB to MiB")
+          check(board.answer?.value === 2560 && !board.results.length, "Conversion suppresses app results")
+          board.filterBy("")
+          break
+        case 3:
+          events.mouseClick(board, board.width * 0.15, board.height * 0.34, Qt.RightButton, 0, 0)
+          check(board.contextEntry?.id === "Editor", "Right-click opens actions")
+          board.closeActions()
+          const x = board.width * 0.15
+          const y = board.height * 0.34
+          events.mousePress(board, x, y, Qt.LeftButton, 0, 0)
+          events.mouseMove(board, x * 2.5, y, 1, Qt.LeftButton, 0)
+          events.mouseRelease(board, x * 2.5, y, Qt.LeftButton, 0, 0)
+          check(board.pins[0].entry.id === "Files", "Drag to reorder")
+          break
+        case 4:
+          host.menuPins.toggle("Editor")
+          host.menuPins.toggle("Browser")
+          break
+        case 5:
+          if (host.menuPins.writing !== null) { step--; return }
+          check(!host.menuPins.failed, "Pin writes complete")
+          console.log("Switchboard smoke passed")
+          Qt.quit()
+        }
+      } catch (error) {
+        console.warn(error)
+        Qt.quit()
+      }
+    }
+  }
+}

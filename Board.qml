@@ -152,9 +152,9 @@ Rectangle {
       : filled ? Util.alpha(board.ink.text, 0.055) : "transparent"
     border.width: activeFocus ? 1 : 0
     border.color: board.ink.border
-    Keys.onReturnPressed: triggered()
-    Keys.onEnterPressed: triggered()
-    Keys.onSpacePressed: triggered()
+    Keys.onReturnPressed: event => { if (!event.isAutoRepeat) triggered() }
+    Keys.onEnterPressed: event => { if (!event.isAutoRepeat) triggered() }
+    Keys.onSpacePressed: event => { if (!event.isAutoRepeat) triggered() }
     Row {
       id: face
       anchors.centerIn: parent
@@ -470,7 +470,10 @@ Rectangle {
             filled: true
             onTriggered: {
               if (modelData[0] === "lock") board.run(["omarchy-system-lock"])
-              else board.pending = modelData[0]
+              else {
+                board.pending = modelData[0]
+                cancelPower.forceActiveFocus()
+              }
             }
           }
         }
@@ -481,7 +484,11 @@ Rectangle {
         }
         RowLayout {
           visible: !!board.pending
-          Action { label: tr.t("cancel"); onTriggered: board.pending = "" }
+          Action {
+            id: cancelPower
+            label: tr.t("cancel")
+            onTriggered: board.back()
+          }
           Action {
             label: board.pending ? tr.t(board.pending) : ""
             filled: true
