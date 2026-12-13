@@ -12,6 +12,28 @@ function load(name) {
 const { fit } = load("Placement")
 const { search } = load("Search")
 const labels = require("./i18n/cs.json")
+const places = load("Places")
+
+test("folder and web pins round-trip without becoming commands", () => {
+  const path = "/media/Test drive/Český projekt; $5"
+  const row = places.fromInput("file://" + encodeURI(path), "/home/test")
+  assert.equal(places.fromPin(row.entry.id).entry.target, path)
+  assert.equal(places.fromInput("~/Downloads/", "/home/test").entry.target, "/home/test/Downloads")
+  assert.equal(places.fromInput("https://omarchy.org/manual/").title, "omarchy.org")
+  for (const text of ["https://example.com@bad.org/", "https://example.com\\x", "javascript:alert(1)", "file://other/a", "file:///%GG", "/a\nb"]) {
+    assert.equal(places.fromInput(text, "/home/test"), null)
+  }
+})
+
+test("the devices view ignores system mounts and handles untrusted labels", () => {
+  const rows = places.drives(JSON.stringify({ blockdevices: [
+    { mountpoint: "/boot" }, { mountpoint: "/run/media/test/USB", label: "<img>", fsavail: 25e9 },
+    { mountpoint: "[SWAP]" }, { mountpoint: null }
+  ] }))
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].title, "<img>")
+  assert.equal(rows[0].free, 25)
+})
 
 test("window and action prefixes never leak unrelated matches", () => {
   const app = { entry: { id: "edit", name: "Editor" } }

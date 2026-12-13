@@ -13,7 +13,8 @@ with tempfile.TemporaryDirectory() as directory:
     work = Path(directory)
     shutil.copytree(shell / "Commons", work / "Commons")
     shutil.copytree(repo / "i18n", work / "plugin/i18n")
-    for source in ("Board.qml", "MenuPins.qml", "Calculator.js", "Currency.js", "ExchangeRates.qml", "Search.js"):
+    for source in ("Board.qml", "MenuPins.qml", "Calculator.js", "Currency.js", "ExchangeRates.qml", "Search.js",
+                   "Places.js", "Places.qml"):
         shutil.copy(repo / source, work / "plugin")
     shutil.copy(repo / "tests/Smoke.qml", work / "shell.qml")
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",

@@ -5,6 +5,7 @@ import qs.Commons
 import qs.Commons as Commons
 import "Calculator.js" as Calculator
 import "Currency.js" as Currency
+import "Places.js" as Paths
 import "Search.js" as Search
 
 Rectangle {
@@ -23,6 +24,9 @@ Rectangle {
   readonly property bool windowsOnly: query.startsWith("@")
   readonly property bool actionsOnly: query.startsWith(">")
   readonly property bool help: query.startsWith("?")
+  readonly property bool placesOnly: query === "~"
+  readonly property var destination: Paths.fromInput(query, places.home)
+  readonly property bool shortcutMode: placesOnly || !!destination
   readonly property bool browsing: showAll || query !== "" || !pins.length
   property bool showAll: false
   property bool power: false
@@ -37,17 +41,25 @@ Rectangle {
     refreshSearch()
   }
   function refreshSearch() {
-    matches = library && query && !calculating && !windowsOnly && !actionsOnly && !help ? library.sortedEntries(query) : []
+    matches = library && query && !calculating && !windowsOnly && !actionsOnly && !help && !shortcutMode ? library.sortedEntries(query) : []
   }
   onLibraryChanged: refresh()
-  onQueryChanged: refreshSearch()
+  onQueryChanged: {
+    places.missing = ""
+    refreshSearch()
+  }
   readonly property var byId: new Map(catalog.map(row => [row.entry.id, row]))
-  readonly property var pins: menuPins ? menuPins.keys.map(id => byId.get(id)).filter(Boolean) : []
+  readonly property var pins: menuPins ? menuPins.keys.map(id => byId.get(id) || Paths.fromPin(id)).filter(Boolean) : []
   readonly property var results: {
     if (!library || calculating || power) return []
     if (!query) return browsing ? catalog : pins
+    if (placesOnly) return places.rows
+    if (destination) return [destination]
     if (help) return Search.examples(query, key => tr.t(key))
-    return Search.search(query, matches, dock?.items || [], byId, key => tr.t(key))
+    const results = Search.search(query, matches, dock?.items || [], byId, key => tr.t(key))
+    if (windowsOnly || actionsOnly) return results
+    const filter = Search.normalize(query)
+    return pins.filter(row => row.entry.target && Search.normalize(row.title).includes(filter)).concat(results)
   }
   Connections {
     target: board.library
@@ -58,6 +70,12 @@ Rectangle {
     function onRemovalNeedsTerminal() { board.dismiss() }
   }
   Translations { id: tr; directory: decodeURIComponent(Qt.resolvedUrl("i18n").toString()) }
+  Places {
+    id: places
+    browsing: board.placesOnly
+    strings: tr
+    onLaunch: argv => board.run(argv)
+  }
 
   function focusSearch() { search.forceActiveFocus() }
 
@@ -67,6 +85,10 @@ Rectangle {
   }
 
   function launch(entry) {
+    if (entry.target) {
+      places.open(entry)
+      return
+    }
     library.launch(entry.id, library.entryName(entry))
     dismiss()
   }
@@ -74,6 +96,7 @@ Rectangle {
   function activate(row, newWindow) {
     if (!row) return
     if (row.example) filterBy(row.example)
+    else if (row.entry?.target) places.open(row.entry, newWindow ? "terminal" : "files")
     else if (row.command) run(row.command)
     else if (row.win) {
       if (newWindow && row.app) launch(row.app)
@@ -91,6 +114,7 @@ Rectangle {
   }
 
   function openActions(entry) {
+    places.missing = ""
     contextEntry = entry
     openButton.forceActiveFocus()
   }
@@ -230,7 +254,7 @@ Rectangle {
         color: board.ink.text
         selectionColor: board.ink.selectedBackground
         selectedTextColor: board.ink.selectedText
-        maximumLength: 128
+        maximumLength: 2048
         selectByMouse: true
         clip: true
         focus: true
@@ -285,6 +309,7 @@ Rectangle {
         font.pixelSize: Style.font.title
         text: board.power ? tr.t("power") : board.pair ? tr.t("currency") : board.calculating ? tr.t("calc")
           : board.help ? tr.t("examples")
+          : board.shortcutMode ? tr.t("places")
           : board.windowsOnly ? tr.t("windows") : board.actionsOnly ? tr.t("actions")
           : board.query ? tr.t("results") : tr.t(board.browsing ? "all" : "pins")
       }
@@ -365,12 +390,12 @@ Rectangle {
             y: board.query ? (parent.height - height) / 2 : board.gap
             sourceSize: Qt.size(width * 2, height * 2)
             fillMode: Image.PreserveAspectFit
-            source: board.library && tile.entry ? board.library.iconSource(tile.entry.icon) : ""
+            source: board.library && tile.entry && !tile.entry.target ? board.library.iconSource(tile.entry.icon) : ""
             Label {
-              visible: !tile.entry
+              visible: !tile.entry || !!tile.entry.target
               anchors.centerIn: parent
               font.family: Style.font.family
-              font.pixelSize: Style.font.heading
+              font.pixelSize: board.query ? Style.font.heading : Style.font.displayLarge
               text: tile.modelData.glyph || ""
               color: board.ink.selectedText
             }
@@ -395,7 +420,8 @@ Rectangle {
             opacity: 0.75
             text: !board.query || board.actionsOnly ? "" : tile.modelData.detail ? tile.modelData.detail : tile.win
               ? (tile.win.minimized ? tr.t("minimized") : tr.t("workspace").arg(Commons.I18n.formatNumber(tile.win.workspaceId)))
-              : tile.modelData.command ? tr.t("action") : tr.t(tile.pinned ? "pins" : "app")
+              : tile.modelData.command ? tr.t("action") : tile.pinned ? tr.t("pins")
+              : tile.entry?.target ? tr.t(tile.entry.web ? "website" : "folder") : tr.t("app")
           }
           Label {
             visible: !board.query && board.browsing && tile.pinned
@@ -570,7 +596,8 @@ Rectangle {
       Layout.fillWidth: true
       opacity: 0.65
       font.pixelSize: Style.font.bodySmall
-      text: board.menuPins?.failed ? tr.t("pinError")
+      text: places.missing ? tr.t("missing").arg(places.missing) : board.menuPins?.failed ? tr.t("pinError")
+        : board.shortcutMode ? tr.t("placeHint")
         : board.help ? tr.t("exampleHint") : board.windowsOnly ? tr.t("windowHint") : board.actionsOnly ? tr.t("actionHint") : tr.t("hint")
     }
     RowLayout {
@@ -605,7 +632,12 @@ Rectangle {
         Layout.maximumWidth: board.width * 0.46
         label: Quickshell.env("USER") || tr.t("home")
         glyph: ""
-        onTriggered: board.run(["xdg-open", Quickshell.env("HOME")])
+        onTriggered: {
+          board.power = false
+          board.pending = ""
+          board.filterBy("~")
+          search.selectAll()
+        }
       }
       Item { Layout.fillWidth: true }
       Action {
@@ -635,19 +667,21 @@ Rectangle {
     spacing: Style.space(8)
     visible: !!board.contextEntry
     readonly property string appId: board.contextEntry?.id || ""
+    readonly property bool shortcut: !!board.contextEntry?.target
     id: actions
     Label {
       Layout.fillWidth: true
       horizontalAlignment: Text.AlignHCenter
       font.pixelSize: Style.font.heading
       font.bold: true
-      text: board.contextEntry && board.library ? board.library.entryName(board.contextEntry) : ""
+      text: actions.shortcut ? board.contextEntry.name : board.contextEntry && board.library ? board.library.entryName(board.contextEntry) : ""
     }
     Label {
       Layout.fillWidth: true
       horizontalAlignment: Text.AlignHCenter
       opacity: 0.7
-      text: board.confirmRemoval ? tr.t("removeConfirm") : actions.appId
+      text: places.missing ? tr.t("missing").arg(places.missing)
+        : board.confirmRemoval ? tr.t("removeConfirm") : actions.shortcut ? board.contextEntry.target : actions.appId
       wrapMode: Text.Wrap
       maximumLineCount: 2
     }
@@ -672,7 +706,28 @@ Rectangle {
     }
     Action {
       Layout.fillWidth: true
-      visible: !board.confirmRemoval
+      visible: actions.shortcut && !board.contextEntry?.web
+      label: tr.t("terminalHere")
+      filled: true
+      onTriggered: places.open(board.contextEntry, "terminal")
+    }
+    Action {
+      Layout.fillWidth: true
+      visible: actions.shortcut && !board.contextEntry?.web
+      label: tr.t("editorHere")
+      filled: true
+      onTriggered: places.open(board.contextEntry, "editor")
+    }
+    Action {
+      Layout.fillWidth: true
+      visible: actions.shortcut
+      label: tr.t(board.contextEntry?.web ? "copyUrl" : "copyPath")
+      filled: true
+      onTriggered: board.run(["wl-copy", "--", board.contextEntry.target])
+    }
+    Action {
+      Layout.fillWidth: true
+      visible: !board.confirmRemoval && !actions.shortcut
       label: tr.t(board.dock?.isPinned(actions.appId) ? "unpinDock" : "pinDock")
       filled: true
       onTriggered: {
@@ -682,6 +737,7 @@ Rectangle {
     }
     Action {
       Layout.fillWidth: true
+      visible: !actions.shortcut
       label: tr.t(board.confirmRemoval ? "removeNow" : "remove")
       filled: true
       onTriggered: {

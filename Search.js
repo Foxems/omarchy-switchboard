@@ -20,7 +20,7 @@ function examples(query, translate) {
     ["currency", "€25 to CZK"], ["color", "#e95438"], ["ratio", "2560:1440"],
     ["base", "255 to hex"], ["css", "24 px to rem"], ["discount", "1200 - 15%"],
     ["storage", "2.5 GiB to MiB"], ["temperature", "32 F to C"],
-    ["windows", "@"], ["actions", ">"]
+    ["places", "~"], ["windows", "@"], ["actions", ">"]
   ].map(([key, example]) => ({ title: example, example, detail: translate(key), glyph: "" }))
     .filter(row => normalize(row.detail + " " + row.example).includes(filter))
 }

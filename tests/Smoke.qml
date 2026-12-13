@@ -112,6 +112,15 @@ ShellRoot {
           break
         case 6:
           check(fitsNine(board), "The ninth pin must fit without scrolling")
+          board.filterBy("~")
+          check(board.results.length >= 1 && board.results[0].entry.target === Quickshell.env("HOME"), "Home folder")
+          board.filterBy("/media/Example Drive/Projects")
+          check(board.results.length === 1 && board.results[0].title === "Projects", "Folder paste")
+          board.openActions(board.results[0].entry)
+          check(board.contextEntry.target.endsWith("Projects"), "Folder actions")
+          board.closeActions()
+          board.filterBy("https://omarchy.org/manual/")
+          check(board.results[0].entry.web, "HTTPS shortcut")
           console.log("Switchboard smoke passed")
           Qt.quit()
         }
