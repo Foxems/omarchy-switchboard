@@ -4,6 +4,7 @@ import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import "Calculator.js" as Calculator
+import "Search.js" as Search
 
 Rectangle {
   id: board
@@ -16,6 +17,8 @@ Rectangle {
   readonly property string query: search.text.trim()
   readonly property var answer: Calculator.calculate(query)
   readonly property bool calculating: answer !== null || query.startsWith("=")
+  readonly property bool windowsOnly: query.startsWith("@")
+  readonly property bool actionsOnly: query.startsWith(">")
   readonly property bool browsing: showAll || query !== "" || !pins.length
   property bool showAll: false
   property bool power: false
@@ -30,7 +33,7 @@ Rectangle {
     refreshSearch()
   }
   function refreshSearch() {
-    matches = library && query && !calculating ? library.sortedEntries(query) : []
+    matches = library && query && !calculating && !windowsOnly && !actionsOnly ? library.sortedEntries(query) : []
   }
   onLibraryChanged: refresh()
   onQueryChanged: refreshSearch()
@@ -39,7 +42,7 @@ Rectangle {
   readonly property var results: {
     if (!library || calculating || power) return []
     if (!query) return browsing ? catalog : pins
-    return matches
+    return Search.search(query, matches, dock?.items || [], byId, key => tr.t(key))
   }
   Connections {
     target: board.library
@@ -61,6 +64,24 @@ Rectangle {
   function launch(entry) {
     library.launch(entry.id, library.entryName(entry))
     dismiss()
+  }
+
+  function activate(row, newWindow) {
+    if (!row) return
+    if (row.command) run(row.command)
+    else if (row.win) {
+      if (newWindow && row.app) launch(row.app)
+      else if (row.win.toplevel) {
+        dock.bringForward(row.win)
+        dismiss()
+      }
+    } else launch(row.entry)
+  }
+
+  function filterBy(prefix) {
+    search.text = prefix
+    search.cursorPosition = prefix.length
+    focusSearch()
   }
 
   function openActions(entry) {
@@ -210,23 +231,27 @@ Rectangle {
           board.pending = ""
         }
         onAccepted: {
+          if (board.power) return
           if (board.calculating) board.copyAnswer()
-          else if (grid.currentIndex >= 0 && board.results[grid.currentIndex])
-            board.launch(board.results[grid.currentIndex].entry)
+          else board.activate(board.results[grid.currentIndex], false)
         }
         Keys.onPressed: event => {
           const key = Util.readingKey(event)
           const entry = grid.currentItem?.entry
           const ctrl = event.modifiers & Qt.ControlModifier
-          if (entry && (key === Qt.Key_Menu || (key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier))) {
+          if ((event.modifiers & Qt.ShiftModifier) && (key === Qt.Key_Return || key === Qt.Key_Enter)) {
+            board.activate(board.results[grid.currentIndex], true)
+          } else if (entry && (key === Qt.Key_Menu || (key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier))) {
             board.openActions(entry)
           } else if (ctrl && key === Qt.Key_P && entry && board.menuPins) {
             board.menuPins.toggle(entry.id)
           } else if (ctrl && !board.browsing && (key === Qt.Key_Left || key === Qt.Key_Right)) {
             board.movePin(grid.currentIndex, grid.currentIndex + (key === Qt.Key_Left ? -1 : 1))
-          } else if (key === Qt.Key_Up) grid.moveCurrentIndexUp()
-          else if (key === Qt.Key_Down) grid.moveCurrentIndexDown()
-          else if (!text && key === Qt.Key_Left) grid.currentIndex = Math.max(0, grid.currentIndex - 1)
+          } else if (key === Qt.Key_Up || key === Qt.Key_Down) {
+            if (key === Qt.Key_Up) grid.moveCurrentIndexUp()
+            else grid.moveCurrentIndexDown()
+            grid.savedIndex = Math.max(0, grid.currentIndex)
+          } else if (!text && key === Qt.Key_Left) grid.currentIndex = Math.max(0, grid.currentIndex - 1)
           else if (!text && key === Qt.Key_Right) grid.currentIndex = Math.min(grid.count - 1, grid.currentIndex + 1)
           else return
           event.accepted = true
@@ -241,7 +266,18 @@ Rectangle {
         font.bold: true
         font.pixelSize: Style.font.title
         text: board.power ? tr.t("power") : board.calculating ? tr.t("calc")
+          : board.windowsOnly ? tr.t("windows") : board.actionsOnly ? tr.t("actions")
           : board.query ? tr.t("results") : tr.t(board.browsing ? "all" : "pins")
+      }
+      Action {
+        visible: !board.power && !board.query && board.width >= Style.space(484)
+        label: tr.t("windows")
+        onTriggered: board.filterBy("@")
+      }
+      Action {
+        visible: !board.power && !board.query && board.width >= Style.space(484)
+        label: tr.t("actions")
+        onTriggered: board.filterBy(">")
       }
       Action {
         visible: board.power || board.query || board.pins.length > 0
@@ -260,11 +296,17 @@ Rectangle {
       Layout.fillHeight: true
       GridView {
         id: grid
-        property int nextSelection: 0
+        property int nextSelection: -1
+        property string previousQuery: ""
+        property int savedIndex: 0
         property int dropIndex: -1
         function resetSelection() {
-          currentIndex = Math.min(count - 1, nextSelection)
-          nextSelection = 0
+          // A live window title change can refresh the model between keystrokes.
+          if (!board.query || previousQuery !== board.query) savedIndex = 0
+          previousQuery = board.query
+          const target = nextSelection >= 0 ? nextSelection : savedIndex
+          currentIndex = Math.min(count - 1, target)
+          nextSelection = -1
           if (currentIndex <= 0) positionViewAtBeginning()
           else positionViewAtIndex(currentIndex, GridView.Contain)
         }
@@ -275,14 +317,17 @@ Rectangle {
         model: board.results
         readonly property int columns: board.query ? 1 : Math.max(1, Math.floor(width / Style.space(108)))
         cellWidth: Math.floor(width / columns)
-        cellHeight: Style.space(board.query ? 48 : 90)
+        readonly property int listRows: Math.max(1, Math.round(height / Style.space(46)))
+        cellHeight: board.query ? Math.max(Style.space(40), Math.floor(height / listRows)) : Style.space(90)
         delegate: Rectangle {
           id: tile
           required property var modelData
           required property int index
-          readonly property var entry: modelData.entry
+          readonly property var entry: modelData.entry || modelData.app
+          readonly property var win: modelData.win
+          readonly property string title: modelData.title || (board.library && entry ? board.library.entryName(entry) : "")
           readonly property bool selected: GridView.isCurrentItem || mouse.containsMouse
-          readonly property bool pinned: !!board.menuPins && board.menuPins.keys.includes(entry.id)
+          readonly property bool pinned: !!entry && !!board.menuPins && board.menuPins.keys.includes(entry.id)
           width: grid.cellWidth
           height: grid.cellHeight
           radius: Style.cornerRadius
@@ -290,6 +335,9 @@ Rectangle {
           border.width: grid.dropIndex === index ? 2 : 0
           opacity: mouse.moving && mouse.pressed ? 0.5 : 1
           color: selected ? board.ink.selectedBackground : "transparent"
+          Accessible.role: Accessible.ListItem
+          Accessible.name: title
+          Accessible.onPressAction: board.activate(modelData, false)
           Image {
             id: icon
             width: Style.space(board.query ? 28 : 38)
@@ -298,18 +346,38 @@ Rectangle {
             y: board.query ? (parent.height - height) / 2 : board.gap
             sourceSize: Qt.size(width * 2, height * 2)
             fillMode: Image.PreserveAspectFit
-            source: board.library ? board.library.iconSource(tile.entry.icon) : ""
+            source: board.library && tile.entry ? board.library.iconSource(tile.entry.icon) : ""
+            Label {
+              visible: !tile.entry
+              anchors.centerIn: parent
+              font.family: Style.font.family
+              font.pixelSize: Style.font.heading
+              text: tile.modelData.glyph || ""
+              color: board.ink.selectedText
+            }
           }
           Label {
-            x: board.query ? (Commons.I18n.rightToLeft ? Style.space(36) : icon.width + board.gap * 2) : Style.space(4)
+            x: board.query ? (Commons.I18n.rightToLeft ? detail.width + board.gap * 2 : icon.width + board.gap * 2) : Style.space(4)
             y: board.query ? (parent.height - height) / 2 : icon.y + icon.height + Style.space(8)
-            width: parent.width - (board.query ? icon.width + board.gap * 2 + Style.space(36) : Style.space(8))
+            width: parent.width - (board.query ? icon.width + detail.width + board.gap * 4 : Style.space(8))
             horizontalAlignment: board.query ? Text.AlignLeft : Text.AlignHCenter
-            text: board.library ? board.library.entryName(tile.entry) : ""
+            text: tile.title
             color: tile.selected ? board.ink.selectedText : board.ink.text
           }
           Label {
-            visible: board.browsing && tile.pinned
+            id: detail
+            visible: !!board.query && !board.actionsOnly
+            anchors.right: parent.right
+            anchors.rightMargin: board.gap
+            anchors.verticalCenter: parent.verticalCenter
+            font.pixelSize: Style.font.bodySmall
+            opacity: 0.75
+            text: !board.query || board.actionsOnly ? "" : tile.win
+              ? (tile.win.minimized ? tr.t("minimized") : tr.t("workspace").arg(Commons.I18n.formatNumber(tile.win.workspaceId)))
+              : tile.modelData.command ? tr.t("action") : tr.t(tile.pinned ? "pins" : "app")
+          }
+          Label {
+            visible: !board.query && board.browsing && tile.pinned
             anchors.right: parent.right
             anchors.margins: Style.space(8)
             anchors.top: parent.top
@@ -345,8 +413,9 @@ Rectangle {
             }
             onClicked: event => {
               if (moving) return
-              if (event.button === Qt.RightButton) board.openActions(tile.entry)
-              else board.launch(tile.entry)
+              if (event.button === Qt.RightButton) {
+                if (tile.entry) board.openActions(tile.entry)
+              } else board.activate(tile.modelData, event.modifiers & Qt.ShiftModifier)
             }
           }
         }
@@ -362,7 +431,7 @@ Rectangle {
       Label {
         anchors.centerIn: parent
         visible: !board.power && !board.calculating && !grid.count
-        text: tr.t("empty")
+        text: tr.t(board.windowsOnly ? "noWindows" : "empty")
       }
       ColumnLayout {
         anchors.centerIn: parent
@@ -423,7 +492,8 @@ Rectangle {
       Layout.fillWidth: true
       opacity: 0.65
       font.pixelSize: Style.font.bodySmall
-      text: board.menuPins?.failed ? tr.t("pinError") : tr.t("hint")
+      text: board.menuPins?.failed ? tr.t("pinError")
+        : board.windowsOnly ? tr.t("windowHint") : board.actionsOnly ? tr.t("actionHint") : tr.t("hint")
     }
     RowLayout {
       visible: !board.power && board.height >= Style.space(400)
