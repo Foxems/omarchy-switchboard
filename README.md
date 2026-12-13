@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <b>Find the window you already have open.</b><br>
-  Launch apps, switch workspaces, change a setting or calculate a price from the dock.
+  <b>From the dock to your project in one click.</b><br>
+  Pin apps, folders and links. Switch windows, check a price or copy a color without opening another app.
 </p>
 
 <p align="center">
-  <a href="#install">Install</a> · <a href="#controls">Controls</a> · <a href="#restore">Restore</a> · <a href="#inside">Inside</a>
+  <a href="#install">Install</a> · <a href="#controls">Controls</a> · <a href="#projects">Projects</a> · <a href="#currency">Currency</a> · <a href="#restore">Restore</a> · <a href="#inside">Inside</a>
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@ omarchy plugin install https://github.com/Foxems/omarchy-switchboard.git --enabl
 
 Click **Apps** or run `omarchy-shell omarchy.dock apps`. Both open Switchboard in the center of the focused screen. The grid grows to fit up to four rows of pins when space allows. The regular Omarchy menu keeps its own shortcut. Switchboard follows the shell's colors, type and spacing, with English and Czech labels.
 
-Already installed? Run `omarchy plugin update foxems.switchboard`. Your dock pins are the starting layout; you don't need to recreate them.
+Already installed? Run `omarchy plugin update foxems.switchboard`. If the old menu stays loaded after updating, run `omarchy restart shell`. The update keeps existing pins.
 
 ## Controls
 
@@ -42,7 +42,9 @@ Already installed? Run `omarchy plugin update foxems.switchboard`. Your dock pin
 | Remove an app | Choose **Remove app…** in its actions, then confirm. Omarchy handles launcher removal or package uninstallation. |
 | Copy a calculation | Type `(48 + 12) * 1.21` and press **Enter** to copy `72.6`. |
 | Return to the previous view | **Esc** clears a search, backs out or closes the menu. |
-| Open your home folder | Click your username. **Tab** moves between controls. |
+| Open Places | Click your username or type `~`. Press **Enter** for Home. |
+| Try an example | Type `?` or click **Examples**. Select a query to edit it in the search field. |
+| Customize Switchboard | Click **Switchboard** or press **Ctrl + ,** in the search field. |
 | Explore Omarchy | **Settings** opens Setup. [Themes](https://themes.omarchy.org/) and [Plugins](https://plugins.omarchy.org/) open in your browser. |
 
 <p align="center">
@@ -53,7 +55,35 @@ Already installed? Run `omarchy plugin update foxems.switchboard`. Your dock pin
 
 **Pins.** Switchboard follows the dock until you edit or reorder a menu pin. From then on the two lists are independent. An empty list opens All apps. The menu order lives in `~/.config/omarchy/switchboard-pins.json`, outside the plugin checkout, so it survives updates and removal. To follow the dock again, disable Switchboard, move that file aside and re-enable the plugin.
 
-**Search.** Plain text searches apps, dock windows and actions together. Prefixes narrow the results. Window titles stay in memory. Some actions, such as audio and network, need the corresponding Omarchy panel to be available.
+**Search.** Plain text searches apps, pinned shortcuts, dock windows and actions together. Prefixes narrow the results. Window titles stay in memory. Some actions, such as audio and network, need the corresponding Omarchy panel to be available.
+
+## Projects
+
+Paste an absolute folder path, `~/Projects`, a local `file:///` URL or an HTTPS link into search. Press **Ctrl + P** to pin it. Drag it beside your apps. Right-click for **Open terminal here**, **Open in editor** or **Copy path**. **Shift + Enter** opens a folder in the terminal. The editor must support directories.
+
+Click your username to see standard folders and drives mounted under `/run/media`, `/media`, `/mnt` or `/data`. Switchboard reads `lsblk` once when you enter Places. It never mounts, ejects or scans the contents of drives. Disconnected project pins stay in the grid; opening a missing folder shows an error.
+
+<p align="center">
+  <a href="assets/project.webp"><img src="assets/project.webp" width="48%" alt="Project actions for Files, terminal, editor and clipboard"></a>
+  <a href="assets/preferences.webp"><img src="assets/preferences.webp" width="48%" alt="Switchboard preferences including target currency, columns and dimming"></a><br>
+  <sub>Project actions · Switchboard preferences</sub>
+</p>
+
+**Preferences.** Pick four, five or six columns, change background dimming, and toggle running indicators and the quick links row. Settings save to `~/.config/omarchy/switchboard.json`. Resetting preferences leaves pins alone. Pins include the full path or link in plain text, so only pin URLs you want to keep.
+
+## Currency
+
+Type `€25` and choose **Refresh ECB rates** or press **Ctrl + R**. Switchboard uses **CZK** as the default target. Change it in Switchboard preferences or specify both currencies: `19,99 USD to EUR`, `500 Kč na GBP` or `100 JPY in CZK`. **Swap** reverses the pair without changing the amount.
+
+<p align="center">
+  <a href="assets/currency.webp"><img src="assets/currency.webp" width="48%" alt="Currency conversion with a dated ECB rate and swap button"></a>
+  <a href="assets/color.webp"><img src="assets/color.webp" width="48%" alt="Color swatch with copyable HEX, RGB and HSL values"></a><br>
+  <sub>Reference rates · Color conversion</sub>
+</p>
+
+Only **Refresh** contacts the [European Central Bank](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml). `curl` fetches the same daily table for everyone, never your amount or search. The last successful snapshot stays in `$XDG_CACHE_HOME/switchboard-ecb.json` (normally `~/.cache`). Conversions work offline after that. The displayed date is the publication date; a warning appears after a week. These are reference rates, not live trading quotes or card prices.
+
+## Calculator
 
 <p align="center">
   <a href="assets/calculator.webp"><img src="assets/calculator.webp" width="48%" alt="2.5 GiB converted to 2560 MiB with Copy result"></a>
@@ -61,7 +91,7 @@ Already installed? Run `omarchy plugin update foxems.switchboard`. Your dock pin
   <sub>Calculator · Power — offscreen renders</sub>
 </p>
 
-**Calculator.** Start with `=` to force calculator mode. Use a decimal comma or dot. **Enter** copies only the number, with a decimal point, via `wl-copy`. All calculations run locally with floating-point precision.
+Start with `=` to force calculator mode. Use a decimal comma or dot. **Enter** copies the primary result via `wl-copy`, without the unit for numeric results. Click an alternative color or base to copy that representation. All calculations run locally with floating-point precision.
 
 | Type | Result |
 | --- | --- |
@@ -73,8 +103,14 @@ Already installed? Run `omarchy plugin update foxems.switchboard`. Your dock pin
 | `5400 seconds to hours` | `1.5 h` |
 | `6 ft in cm` | `182.88 cm` |
 | `1,5 kg na g` | `1500 g` |
+| `3840x2160` or `1920:1080` | `16:9` |
+| `255 to hex` | `0xFF` |
+| `0b1010 to dec` | `10` |
+| `24 px to rem` | `1.5 rem` at 16 px per rem |
+| `#e95438` | Swatch, RGB and HSL |
+| `rgb(255, 128, 0)` | `#FF8000` |
 
-Conversions accept `to`, `in` or `na`. Storage units denote bytes, not bits. See [Calculator.js](Calculator.js) for supported units.
+Conversions accept `to`, `in` or `na`. Storage units denote bytes, not bits. `gal` means US liquid gallons. See [Calculator.js](Calculator.js) for supported units.
 
 **Power.** Lock acts immediately. Log out, Restart and Shut down ask for confirmation before handing off to `omarchy-system`. Press **Esc** to cancel.
 
