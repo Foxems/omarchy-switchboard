@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Wayland
+import qs.Commons
 import qs.Commons as Commons
 import "Placement.js" as Placement
 
@@ -14,7 +15,15 @@ Item {
     board.focusSearch()
   }
 
-  function close() { opened = false }
+  function close() {
+    tasks.active = false
+    opened = false
+  }
+
+  function returnToApps() {
+    tasks.active = false
+    board.focusSearch()
+  }
 
   LauncherWindow {
     id: overlay
@@ -34,13 +43,43 @@ Item {
 
     Board {
       id: board
+      visible: !tasks.active
       readonly property var reserved: overlay.targetMonitor?.lastIpcObject?.reserved || []
       anchors.centerIn: parent
       width: Placement.fit(parent.width, implicitWidth, gap, reserved[0], reserved[2])
       height: Placement.fit(parent.height, implicitHeight, gap, reserved[1], reserved[3])
       library: root.shell ? root.shell.appLibrary : null
       dock: root.service
+      onTasksRequested: tasks.active = true
+      onHasTasklineChanged: if (!hasTaskline && tasks.active) root.returnToApps()
       onDismiss: root.shell.hide(root.shell.pluginId)
+    }
+    Rectangle {
+      visible: tasks.active
+      anchors.centerIn: parent
+      readonly property var inset: board.reserved
+      width: Placement.fit(parent.width, Style.space(1060), board.gap, inset[0], inset[2])
+      height: Placement.fit(parent.height, Style.space(646), board.gap, inset[1], inset[3])
+      color: Commons.Color.popups.background
+      radius: Style.cornerRadius
+      border.width: Math.max(1, Style.space(2))
+      border.color: Commons.Color.popups.border
+      MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+      Loader {
+        id: tasks
+        anchors.fill: parent
+        anchors.margins: Style.space(17)
+        active: false
+        focus: active
+        source: active ? Qt.resolvedUrl("../foxems.taskline/Dashboard.qml") : ""
+        onLoaded: {
+          item.embedded = true
+          item.returnToBoard.connect(root.returnToApps)
+          item.dismiss.connect(board.dismiss)
+          item.forceActiveFocus()
+        }
+        onStatusChanged: if (status === Loader.Error) Qt.callLater(root.returnToApps)
+      }
     }
   }
 }

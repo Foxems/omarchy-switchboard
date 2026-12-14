@@ -23,6 +23,7 @@ ShellRoot {
     defaults: host.apps.map(row => row.entry.id)
   }
   property string activated: ""
+  property bool openedTasks: false
   function isPinned(id) { return false }
   function entryName(entry) { return entry.name }
   function iconSource(icon) { return "" }
@@ -39,10 +40,15 @@ ShellRoot {
       anchors.centerIn: parent
       dock: host
       library: host
+      onTasksRequested: host.openedTasks = true
     }
   }
   TestEvent { id: events }
-  ShellIpc { id: taskline; target: "" }
+  ShellIpc {
+    id: taskline
+    target: ""
+    function embeddedVersion(): int { return 1 }
+  }
   function check(ok, reason) {
     if (!ok) throw Error(reason)
   }
@@ -188,6 +194,8 @@ ShellRoot {
           break
         case 12:
           check(board.hasTaskline && board.results[0]?.command[3] === "foxems.taskline", "Taskline registered")
+          board.activate(board.results[0], false)
+          check(host.openedTasks && board.query === "> tasks", "Open embedded Taskline without losing the search")
           taskline.target = ""
           break
         case 13:
