@@ -42,6 +42,7 @@ Starting with **0.4.0**, open **Switchboard** to compare the running dock versio
 | Use app-specific commands | Right-click an app and select **Application shortcuts**. Only shown if the app publishes desktop actions, such as Brave's New Incognito Window. |
 | Find an open window | Select **Windows** or type `@` followed by a title or app name. **Enter** switches to it. **Shift + Enter** launches the associated app again if available. |
 | Open a setting | Select **Actions** or try `> wifi`, `> volume`, `> wallpaper` or `> shortcuts`. The field never executes typed commands. |
+| Open [Taskline](https://github.com/Foxems/omarchy-taskline) | With `foxems.taskline` on the bar, click **Tasks** or type `> tasks`. Search still works with quick links hidden. |
 | Pin an app | **Ctrl + P** toggles a Switchboard pin. Right-click or **Shift + F10** opens separate controls for Switchboard and the dock. |
 | Reorder pins | Drag one pinned app onto another slot, or use **Ctrl + Left / Right**. |
 | Remove an app | Choose **Remove app…** in its actions, then confirm. Omarchy handles launcher removal or package uninstallation. |

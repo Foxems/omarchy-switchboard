@@ -7,7 +7,8 @@ const shortcuts = [
   ["wallpaper", "", "wallpaper background", "omarchy.image-picker", { source: "backgrounds" }],
   ["themePicker", "", "theme themes", "omarchy.image-picker", { source: "themes" }],
   ["shortcuts", "", "keyboard shortcuts keybindings", "omarchy.menu", { mode: "keybindings" }],
-  ["settings", "", "settings setup", "omarchy.menu", { menu: "setup" }]
+  ["settings", "", "settings setup", "omarchy.menu", { menu: "setup" }],
+  ["taskManager", "󰐰", "taskline task manager tasks processes cpu ram", "foxems.taskline"]
 ]
 
 function normalize(text) {
@@ -29,7 +30,7 @@ function examples(query, translate) {
     .filter(row => normalize(row.detail + " " + row.example).includes(filter))
 }
 
-function search(query, apps, items, byId, translate) {
+function search(query, apps, items, byId, translate, hasTaskline) {
   const windowsOnly = query.startsWith("@")
   const actionsOnly = query.startsWith(">")
   const filter = normalize(query.replace(/^[@>]/, "").trim())
@@ -43,6 +44,7 @@ function search(query, apps, items, byId, translate) {
   const exact = []
   if (!windowsOnly) {
     for (const [key, glyph, aliases, target, payload] of shortcuts) {
+      if (target === "foxems.taskline" && !hasTaskline) continue
       const title = translate(key)
       if (!matches(title + " " + aliases)) continue
       const row = { title, glyph, command: ["omarchy-shell", "shell", "summon", target, JSON.stringify(payload || {})] }

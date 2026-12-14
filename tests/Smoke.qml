@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import Quickshell
+import qs.Commons
 import "plugin" as Plugin
 
 ShellRoot {
@@ -41,6 +42,7 @@ ShellRoot {
     }
   }
   TestEvent { id: events }
+  ShellIpc { id: taskline; target: "" }
   function check(ok, reason) {
     if (!ok) throw Error(reason)
   }
@@ -180,6 +182,16 @@ ShellRoot {
           break
         case 11:
           if (host.menuPins.writing !== null) { step--; return }
+          board.filterBy("> tasks")
+          check(!board.hasTaskline && !board.results.length, "No Taskline without a live widget")
+          taskline.target = "foxems.taskline"
+          break
+        case 12:
+          check(board.hasTaskline && board.results[0]?.command[3] === "foxems.taskline", "Taskline registered")
+          taskline.target = ""
+          break
+        case 13:
+          check(!board.hasTaskline && !board.results.length, "Taskline removed")
           console.log("Switchboard smoke passed")
           Qt.quit()
         }

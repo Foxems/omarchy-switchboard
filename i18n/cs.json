@@ -67,6 +67,8 @@
   "removeConfirm": "Odebrat spouštěč nebo odinstalovat balíček?",
   "removeNow": "Pokračovat v odebrání",
   "settings": "Nastavení",
+  "tasks": "Úlohy",
+  "taskManager": "Správce úloh",
   "runningVersion": "Spuštěno: %1",
   "installedVersion": "Nainstalováno: %1 · verze se shodují",
   "versionError": "Verzi na disku nelze načíst.",
