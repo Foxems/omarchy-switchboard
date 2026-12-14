@@ -16,7 +16,7 @@ Item {
   property var shell: null
   property var manifest: null
   // The shell can refresh the manifest independently of the cached QML.
-  readonly property string runningVersion: "0.6.0"
+  readonly property string runningVersion: "0.6.1"
 
   readonly property var appLibrary: shell ? shell.appLibrary : null
   // The third-party shell facade doesn't expose the host's config objects.

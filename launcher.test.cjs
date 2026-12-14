@@ -14,6 +14,12 @@ const { search } = load("Search")
 const labels = require("./i18n/cs.json")
 const places = load("Places")
 
+test("task filters stay out of shell arguments and need a registered widget", () => {
+  const lookup = live => search("> tasks <test>; foo", [], [], new Map(), key => labels[key], live)
+  assert.equal(lookup(false).length, 0)
+  assert.equal(lookup(true)[0].command.join(" "), "omarchy-shell shell summon foxems.taskline {}")
+})
+
 test("folder and web pins round-trip without becoming commands", () => {
   const path = "/media/Test drive/Český projekt; $5"
   const row = places.fromInput("file://" + encodeURI(path), "/home/test")

@@ -50,7 +50,10 @@ Item {
       height: Placement.fit(parent.height, implicitHeight, gap, reserved[1], reserved[3])
       library: root.shell ? root.shell.appLibrary : null
       dock: root.service
-      onTasksRequested: tasks.active = true
+      onTasksRequested: filter => {
+        tasks.initialFilter = filter
+        tasks.active = true
+      }
       onHasTasklineChanged: if (!hasTaskline && tasks.active) root.returnToApps()
       onDismiss: root.shell.hide(root.shell.pluginId)
     }
@@ -67,6 +70,7 @@ Item {
       MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
       Loader {
         id: tasks
+        property string initialFilter: ""
         anchors.fill: parent
         anchors.margins: Style.space(17)
         active: false
@@ -77,6 +81,7 @@ Item {
           item.returnToBoard.connect(root.returnToApps)
           item.dismiss.connect(board.dismiss)
           item.forceActiveFocus()
+          if (initialFilter && typeof item.openSearch === "function") item.openSearch(initialFilter)
         }
         onStatusChanged: if (status === Loader.Error) Qt.callLater(root.returnToApps)
       }

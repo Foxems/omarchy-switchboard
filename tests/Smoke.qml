@@ -24,6 +24,7 @@ ShellRoot {
   }
   property string activated: ""
   property bool openedTasks: false
+  property string tasksFilter: ""
   function isPinned(id) { return false }
   function entryName(entry) { return entry.name }
   function iconSource(icon) { return "" }
@@ -40,7 +41,7 @@ ShellRoot {
       anchors.centerIn: parent
       dock: host
       library: host
-      onTasksRequested: host.openedTasks = true
+      onTasksRequested: filter => { host.openedTasks = true; host.tasksFilter = filter }
     }
   }
   TestEvent { id: events }
@@ -196,6 +197,9 @@ ShellRoot {
           check(board.hasTaskline && board.results[0]?.command[3] === "foxems.taskline", "Taskline registered")
           board.activate(board.results[0], false)
           check(host.openedTasks && board.query === "> tasks", "Open embedded Taskline without losing the search")
+          board.filterBy("> tasks Firefox")
+          board.activate(board.results[0], false)
+          check(host.tasksFilter === "Firefox" && board.query === "> tasks Firefox", "Forward Taskline filter")
           taskline.target = ""
           break
         case 13:

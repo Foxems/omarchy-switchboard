@@ -30,6 +30,11 @@ function examples(query, translate) {
     .filter(row => normalize(row.detail + " " + row.example).includes(filter))
 }
 
+function taskFilter(query) {
+  const match = /^>\s*tasks\s+(.+)$/i.exec(query.trim())
+  return match ? match[1].trim().slice(0,128) : ""
+}
+
 function search(query, apps, items, byId, translate, hasTaskline) {
   const windowsOnly = query.startsWith("@")
   const actionsOnly = query.startsWith(">")
@@ -46,8 +51,10 @@ function search(query, apps, items, byId, translate, hasTaskline) {
     for (const [key, glyph, aliases, target, payload] of shortcuts) {
       if (target === "foxems.taskline" && !hasTaskline) continue
       const title = translate(key)
-      if (!matches(title + " " + aliases)) continue
+      const task = target === "foxems.taskline" && taskFilter(query)
+      if (!task && !matches(title + " " + aliases)) continue
       const row = { title, glyph, command: ["omarchy-shell", "shell", "summon", target, JSON.stringify(payload || {})] }
+      if (task) row.title += " · " + task
       if (actionsOnly || normalize(title) === filter || aliases.split(" ").includes(filter)) exact.push(row)
       else actions.push(row)
     }

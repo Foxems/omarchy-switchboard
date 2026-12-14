@@ -43,6 +43,7 @@ Starting with **0.4.0**, open **Switchboard** to compare the running dock versio
 | Find an open window | Select **Windows** or type `@` followed by a title or app name. **Enter** switches to it. **Shift + Enter** launches the associated app again if available. |
 | Open a setting | Select **Actions** or try `> wifi`, `> volume`, `> wallpaper` or `> shortcuts`. The field never executes typed commands. |
 | Open [Taskline](https://github.com/Foxems/omarchy-taskline) | Click **Tasks** or type `> tasks` with Taskline on the bar. Switchboard 0.6.0 and Taskline 0.2.0 open the manager inside the launcher. **← Switchboard** returns to your search. Older versions open the bar panel instead. |
+| Jump to a task or page | With Taskline 0.3.0, type `> tasks firefox` to filter processes, or `> tasks cpu`, `> tasks startup`, `> tasks services` or `> tasks settings` to open a page. |
 | Pin an app | **Ctrl + P** toggles a Switchboard pin. Right-click or **Shift + F10** opens separate controls for Switchboard and the dock. |
 | Reorder pins | Drag one pinned app onto another slot, or use **Ctrl + Left / Right**. |
 | Remove an app | Choose **Remove app…** in its actions, then confirm. Omarchy handles launcher removal or package uninstallation. |

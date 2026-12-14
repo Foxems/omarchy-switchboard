@@ -13,7 +13,7 @@ Rectangle {
   required property var library
   required property var dock
   signal dismiss()
-  signal tasksRequested()
+  signal tasksRequested(string filter)
 
   readonly property var ink: Commons.Color.menu
   readonly property int gap: Style.space(12)
@@ -95,7 +95,7 @@ Rectangle {
     if (argv[0] === "omarchy-shell" && argv[3] === "foxems.taskline") {
       const handler = Commons.IpcRegistry.handlerFor("foxems.taskline")
       if (handler && typeof handler.embeddedVersion === "function" && handler.embeddedVersion() === 1) {
-        tasksRequested()
+        tasksRequested(Search.taskFilter(query))
         return
       }
     }
