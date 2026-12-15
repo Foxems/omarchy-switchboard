@@ -24,6 +24,10 @@ Rectangle {
     const revision = Commons.IpcRegistry.revision
     return !!Commons.IpcRegistry.handlerFor("foxems.taskline")
   }
+  readonly property bool hasReel: {
+    const revision = Commons.IpcRegistry.revision
+    return !!Commons.IpcRegistry.handlerFor("foxems.wallpaper-reel")
+  }
   readonly property var pair: Currency.parse(query, options?.currency || "CZK")
   readonly property bool oldRates: !!pair && !!exchange?.table && Currency.stale(exchange.table.date, Date.now())
   readonly property string missingFolder: places.missing
@@ -68,7 +72,7 @@ Rectangle {
     if (placesOnly) return places.rows
     if (destination) return [destination]
     if (help) return Search.examples(query, key => tr.t(key))
-    const results = Search.search(query, matches, dock?.items || [], byId, key => tr.t(key), hasTaskline)
+    const results = Search.search(query, matches, dock?.items || [], byId, key => tr.t(key), hasTaskline, hasReel)
     if (windowsOnly || actionsOnly) return results
     const filter = Search.normalize(query)
     return pins.filter(row => row.entry.target && Search.normalize(row.title + " " + row.entry.target).includes(filter)).concat(results)
@@ -658,6 +662,15 @@ Rectangle {
         glyph: "󰐰"
         filled: true
         onTriggered: board.run(["omarchy-shell", "shell", "summon", "foxems.taskline", "{}"])
+      }
+      Action {
+        visible: board.hasReel
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        label: tr.t("reel")
+        glyph: "󰋩"
+        filled: true
+        onTriggered: board.run(["omarchy-shell", "foxems.wallpaper-reel", "open"])
       }
     }
     Rectangle {

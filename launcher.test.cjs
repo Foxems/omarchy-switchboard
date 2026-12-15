@@ -14,6 +14,13 @@ const { search } = load("Search")
 const labels = require("./i18n/cs.json")
 const places = load("Places")
 
+test("Reel appears only while registered and leaves the stock wallpaper action first", () => {
+  const lookup = (q, live) => search(q, [], [], new Map(), key => labels[key], false, live)
+  assert.equal(lookup("> reel", false).length, 0)
+  assert.equal(lookup("> reel", true)[0].command.join(" "), "omarchy-shell foxems.wallpaper-reel open")
+  assert.equal(lookup("> wallpaper", true)[0].command[3], "omarchy.image-picker")
+})
+
 test("task filters stay out of shell arguments and need a registered widget", () => {
   const lookup = live => search("> tasks <test>; foo", [], [], new Map(), key => labels[key], live)
   assert.equal(lookup(false).length, 0)

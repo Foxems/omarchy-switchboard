@@ -31,6 +31,8 @@ Already installed? Run `omarchy plugin update foxems.switchboard`. If the old me
 
 Starting with **0.4.0**, open **Switchboard** to compare the running dock version with the installed manifest. If they differ, you can restart the shell after confirmation. This is a local check, not a request to GitHub. It cannot detect two builds with the same version.
 
+With **0.6.2** and [Wallpaper Reel](https://github.com/Foxems/omarchy-wallpaper-reel) enabled, click **Reel** in the links row or type `> reel` to open the gallery. The stock wallpaper action stays available.
+
 ## Controls
 
 | To… | Use |

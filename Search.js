@@ -5,6 +5,7 @@ const shortcuts = [
   ["bluetooth", "󰂯", "bluetooth", "omarchy.bluetooth"],
   ["display", "", "display monitor screen", "omarchy.monitor"],
   ["wallpaper", "", "wallpaper background", "omarchy.image-picker", { source: "backgrounds" }],
+  ["reel", "󰋩", "wallpaper reel live video playlist", "foxems.wallpaper-reel"],
   ["themePicker", "", "theme themes", "omarchy.image-picker", { source: "themes" }],
   ["shortcuts", "", "keyboard shortcuts keybindings", "omarchy.menu", { mode: "keybindings" }],
   ["settings", "", "settings setup", "omarchy.menu", { menu: "setup" }],
@@ -35,7 +36,7 @@ function taskFilter(query) {
   return match ? match[1].trim().slice(0,128) : ""
 }
 
-function search(query, apps, items, byId, translate, hasTaskline) {
+function search(query, apps, items, byId, translate, hasTaskline, hasReel) {
   const windowsOnly = query.startsWith("@")
   const actionsOnly = query.startsWith(">")
   const filter = normalize(query.replace(/^[@>]/, "").trim())
@@ -50,10 +51,12 @@ function search(query, apps, items, byId, translate, hasTaskline) {
   if (!windowsOnly) {
     for (const [key, glyph, aliases, target, payload] of shortcuts) {
       if (target === "foxems.taskline" && !hasTaskline) continue
+      if (target === "foxems.wallpaper-reel" && !hasReel) continue
       const title = translate(key)
       const task = target === "foxems.taskline" && taskFilter(query)
       if (!task && !matches(title + " " + aliases)) continue
       const row = { title, glyph, command: ["omarchy-shell", "shell", "summon", target, JSON.stringify(payload || {})] }
+      if (target === "foxems.wallpaper-reel") row.command = ["omarchy-shell", target, "open"]
       if (task) row.title += " · " + task
       if (actionsOnly || normalize(title) === filter || aliases.split(" ").includes(filter)) exact.push(row)
       else actions.push(row)
