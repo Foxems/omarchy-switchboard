@@ -21,6 +21,12 @@ test("Reel appears only while registered and leaves the stock wallpaper action f
   assert.equal(lookup("> wallpaper", true)[0].command[3], "omarchy.image-picker")
 })
 
+test("gallery links use fixed addresses and rank below the built-in theme picker", () => {
+  const lookup = q => search(q, [], [], new Map(), key => labels[key])
+  assert.equal(lookup("> plugins")[0].command.join(" "), "omarchy-launch-browser https://plugins.omarchy.org/")
+  assert.deepEqual(Array.from(lookup("> themes"), row => row.command[0]), ["omarchy-shell", "omarchy-launch-browser"])
+})
+
 test("task filters stay out of shell arguments and need a registered widget", () => {
   const lookup = live => search("> tasks <test>; foo", [], [], new Map(), key => labels[key], live)
   assert.equal(lookup(false).length, 0)

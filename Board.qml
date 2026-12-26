@@ -39,6 +39,19 @@ Rectangle {
   readonly property bool placesOnly: query === "~"
   readonly property var destination: Paths.fromInput(query, places.home)
   readonly property bool shortcutMode: placesOnly || !!destination
+  // Keyboard selection is outlined, hover is only tinted, so the two never look alike.
+  readonly property color hoverFill: Util.alpha(ink.text, 0.06)
+  readonly property color selectedFill: Util.alpha(ink.text, 0.09)
+  readonly property string section: power || calculating || help ? "" : windowsOnly ? "windows" : actionsOnly ? "actions"
+    : shortcutMode ? "places" : query ? "" : browsing ? "all" : "pins"
+  readonly property var sections: (pins.length ? ["pins"] : []).concat(["all", "windows", "actions", "places"])
+  readonly property string context: power ? "power" : pair ? "currency" : calculating ? "calc" : help ? "examples"
+    : section ? "" : "results"
+  readonly property string problem: places.missing ? tr.t("missing").arg(places.missing) : menuPins?.failed ? tr.t("pinError") : ""
+  readonly property string hint: power ? "powerHint" : pair ? (answer ? "currencyHint" : "refreshHint")
+    : calculating ? (answer ? "calcHint" : "clearHint")
+    : help ? "exampleHint" : section === "places" ? "placeHint" : section === "windows" ? "windowHint"
+    : section === "actions" ? "actionHint" : section === "pins" ? "hint" : section === "all" ? "allHint" : "resultHint"
   readonly property bool browsing: showAll || query !== "" || !pins.length
   property bool showAll: false
   property bool configuring: false
@@ -51,18 +64,16 @@ Rectangle {
   readonly property var menuPins: dock ? dock.menuPins : null
   property var catalog: []
   property var matches: []
+  // Watching this derived text, not query, means the mode flags are never stale here.
+  readonly property string appQuery: calculating || windowsOnly || actionsOnly || help || shortcutMode ? "" : query
+  onAppQueryChanged: refreshMatches()
+  function refreshMatches() { matches = library && appQuery ? library.sortedEntries(appQuery) : [] }
   function refresh() {
     catalog = library ? library.sortedEntries("") : []
-    refreshSearch()
-  }
-  function refreshSearch() {
-    matches = library && query && !calculating && !windowsOnly && !actionsOnly && !help && !shortcutMode ? library.sortedEntries(query) : []
+    refreshMatches()
   }
   onLibraryChanged: refresh()
-  onQueryChanged: {
-    places.missing = ""
-    refreshSearch()
-  }
+  onQueryChanged: places.missing = ""
   readonly property var byId: new Map(catalog.map(row => [row.entry.id, row]))
   readonly property var pins: menuPins ? menuPins.keys.map((id, i) =>
     byId.get(id) || Paths.fromPin(id, menuPins.records[i].name)).filter(Boolean) : []
@@ -136,6 +147,32 @@ Rectangle {
     focusSearch()
   }
 
+  function openSection(name) {
+    // Plain search text carries over, so "notes" becomes "@notes".
+    const text = query && !section && !calculating && !help && !power ? query : ""
+    power = false
+    pending = ""
+    if (name === "pins" || name === "all") {
+      showAll = name === "all"
+      filterBy("")
+    } else if (name === "places") filterBy("~")
+    else filterBy((name === "windows" ? "@" : ">") + text)
+  }
+
+  function cycleSection(step) {
+    const from = sections.indexOf(section)
+    openSection(sections[from < 0 ? 0 : (from + step + sections.length) % sections.length])
+  }
+
+  // Workspaces holding an app's windows, for the tile badge.
+  function whereabouts(id) {
+    const windows = dock?.itemsByKey?.[id]?.windows || []
+    const spaces = Array.from(new Set(windows.filter(win => !win.minimized && win.workspaceId >= 1)
+      .map(win => win.workspaceId))).sort((a, b) => a - b)
+    if (!spaces.length) return windows.length ? "–" : ""
+    return spaces.slice(0, 3).map(id => Commons.I18n.formatNumber(id)).join(" ") + (spaces.length > 3 ? "…" : "")
+  }
+
   function openActions(entry) {
     places.missing = ""
     contextEntry = entry
@@ -205,9 +242,9 @@ Rectangle {
   readonly property int preferredColumns: options?.columns || 4
   readonly property int pinColumns: Math.max(1, Math.min(preferredColumns, Math.floor((width - gap * 4) / Style.space(120))))
   readonly property int pinRows: Math.max(2, Math.min(4, Math.ceil(pins.length / pinColumns)))
-  readonly property int tileHeight: Style.space(90)
+  readonly property int tileHeight: Style.space(100)
   implicitWidth: Style.space(608 + (preferredColumns - 4) * 122)
-  implicitHeight: Style.space(506) + (pinRows - 2) * tileHeight
+  implicitHeight: Style.space(440) + (pinRows - 2) * tileHeight
   color: ink.background
   radius: Style.cornerRadius
   border.width: Math.max(1, Style.space(2))
@@ -234,6 +271,8 @@ Rectangle {
     else if (event.key === Qt.Key_L && event.modifiers === Qt.ControlModifier) {
       focusSearch()
       search.selectAll()
+    } else if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)) {
+      cycleSection(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1)
     } else return
     event.accepted = true
   }
@@ -324,36 +363,41 @@ Rectangle {
       }
     }
 
-    RowLayout {
+    Item {
       Layout.fillWidth: true
-      Label {
-        Layout.fillWidth: true
-        font.bold: true
-        font.pixelSize: Style.font.title
-        text: board.power ? tr.t("power") : board.pair ? tr.t("currency") : board.calculating ? tr.t("calc")
-          : board.help ? tr.t("examples")
-          : board.shortcutMode ? tr.t("places")
-          : board.windowsOnly ? tr.t("windows") : board.actionsOnly ? tr.t("actions")
-          : board.query ? tr.t("results") : tr.t(board.browsing ? "all" : "pins")
+      implicitHeight: Style.space(36)
+      Rectangle {
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: 1
+        color: Util.alpha(board.ink.text, 0.16)
       }
-      Action {
-        visible: !board.power && !board.query && board.width >= Style.space(484)
-        label: tr.t("windows")
-        onTriggered: board.filterBy("@")
-      }
-      Action {
-        visible: !board.power && !board.query && board.width >= Style.space(484)
-        label: tr.t("actions")
-        onTriggered: board.filterBy(">")
-      }
-      Action {
-        visible: board.power || board.query || board.pins.length > 0
-        label: board.power || board.browsing ? tr.t("back") : tr.t("all")
-        glyph: board.power || board.browsing ? (Commons.I18n.rightToLeft ? "" : "") : ""
-        onTriggered: {
-          if (board.power || board.browsing) board.back()
-          else board.showAll = true
-          board.focusSearch()
+      RowLayout {
+        anchors.fill: parent
+        spacing: 0
+        Repeater {
+          model: board.sections
+          Tab {
+            required property string modelData
+            readonly property string prefix: ({ windows: "@", actions: ">", places: "~" })[modelData] || ""
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
+            Layout.fillHeight: true
+            label: tr.t(modelData)
+            shortcut: board.width >= Style.space(560) ? prefix : ""
+            current: board.section === modelData
+            onTriggered: board.openSection(modelData)
+          }
+        }
+        Label {
+          Layout.fillWidth: true
+          Layout.minimumWidth: 0
+          Layout.bottomMargin: Style.space(4)
+          visible: board.width >= Style.space(560)
+          horizontalAlignment: Text.AlignRight
+          opacity: 0.7
+          font.pixelSize: Style.font.bodySmall
+          text: board.context ? tr.t(board.context) : ""
         }
       }
     }
@@ -393,15 +437,17 @@ Rectangle {
           readonly property var entry: modelData.entry || modelData.app
           readonly property var win: modelData.win
           readonly property string title: modelData.title || (board.library && entry ? board.library.entryName(entry) : "")
-          readonly property bool selected: GridView.isCurrentItem || mouse.containsMouse
+          readonly property bool selected: GridView.isCurrentItem
+          readonly property string spaces: !board.query && board.options?.indicators && entry && !entry.target
+            ? board.whereabouts(entry.id) : ""
           readonly property bool pinned: !!entry && !!board.menuPins && board.menuPins.keys.includes(entry.id)
           width: grid.cellWidth
           height: grid.cellHeight
           radius: Style.cornerRadius
           border.color: board.ink.border
-          border.width: grid.dropIndex === index ? 2 : 0
+          border.width: grid.dropIndex === index ? 2 : selected ? 1 : 0
           opacity: mouse.moving && mouse.pressed ? 0.5 : 1
-          color: selected ? board.ink.selectedBackground : "transparent"
+          color: selected ? board.selectedFill : mouse.containsMouse ? board.hoverFill : "transparent"
           Accessible.role: Accessible.ListItem
           Accessible.name: title
           Accessible.onPressAction: board.activate(modelData, false)
@@ -410,7 +456,7 @@ Rectangle {
             width: Style.space(board.query ? 28 : 38)
             height: width
             x: board.query ? (Commons.I18n.rightToLeft ? parent.width - width - board.gap : board.gap) : (parent.width - width) / 2
-            y: board.query ? (parent.height - height) / 2 : board.gap
+            y: board.query ? (parent.height - height) / 2 : Style.space(20)
             sourceSize: Qt.size(width * 2, height * 2)
             fillMode: Image.PreserveAspectFit
             source: board.library && tile.entry && !tile.entry.target ? board.library.iconSource(tile.entry.icon) : ""
@@ -431,7 +477,7 @@ Rectangle {
             fontSizeMode: board.query ? Text.FixedSize : Text.HorizontalFit
             minimumPixelSize: Style.font.bodySmall
             text: tile.title
-            color: tile.selected ? board.ink.selectedText : board.ink.text
+            color: board.ink.text
           }
           Label {
             id: detail
@@ -447,23 +493,31 @@ Rectangle {
               : tile.entry?.target ? tr.t(tile.entry.web ? "website" : "folder") : tr.t("app")
           }
           Label {
-            visible: !board.query && board.browsing && tile.pinned
-            anchors.right: parent.right
-            anchors.margins: Style.space(8)
+            readonly property bool jump: !board.browsing && tile.index < 9
+            visible: !board.query && (jump || (board.browsing && tile.pinned))
+            anchors.left: parent.left
             anchors.top: parent.top
-            text: ""
-            color: board.ink.selectedText
-            font.family: Style.font.family
+            anchors.margins: Style.space(8)
+            opacity: 0.6
+            text: jump ? Commons.I18n.formatNumber(tile.index + 1) : ""
+            font.family: jump ? Style.font.menuFamily : Style.font.family
+            font.pixelSize: Style.font.bodySmall
           }
           Rectangle {
-            visible: !board.query && !!board.options?.indicators && !!tile.entry && !tile.entry.target
-              && !!board.dock.itemsByKey?.[tile.entry.id]?.windows.length
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: Style.space(5)
-            width: Style.space(14)
-            height: Math.max(2, Style.space(2))
-            color: board.ink.selectedText
+            visible: !!tile.spaces
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: Style.space(6)
+            width: Math.max(height, badge.implicitWidth + Style.space(10))
+            height: badge.implicitHeight + Style.space(3)
+            radius: Style.cornerRadius
+            color: Util.alpha(board.ink.text, 0.14)
+            Label {
+              id: badge
+              anchors.centerIn: parent
+              text: tile.spaces
+              font.pixelSize: Style.font.bodySmall
+            }
           }
           MouseArea {
             id: mouse
@@ -503,6 +557,7 @@ Rectangle {
       Rectangle {
         visible: grid.contentHeight > grid.height
         anchors.right: parent.right
+        anchors.rightMargin: -Style.space(8)
         width: Math.max(2, Style.space(3))
         height: grid.visibleArea.heightRatio * grid.height
         y: grid.visibleArea.yPosition * grid.height
@@ -514,63 +569,89 @@ Rectangle {
         text: tr.t(board.windowsOnly ? "noWindows" : "empty")
       }
       ColumnLayout {
-        anchors.centerIn: parent
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
         visible: !board.power && board.calculating
-        spacing: board.gap
+        spacing: Style.space(6)
         Rectangle {
-          Layout.alignment: Qt.AlignHCenter
-          visible: !!board.answer?.swatch
-          implicitWidth: Style.space(112)
-          implicitHeight: Style.space(44)
+          Layout.fillWidth: true
+          implicitHeight: Style.space(68)
           radius: Style.cornerRadius
-          color: board.answer?.swatch || "transparent"
-          border.color: Util.alpha(board.ink.text, 0.35)
-        }
-        Label {
-          Layout.alignment: Qt.AlignHCenter
-          text: board.answerText()
-          Layout.maximumWidth: board.width - board.gap * 4
-          fontSizeMode: Text.HorizontalFit
-          minimumPixelSize: Style.font.body
-          font.pixelSize: Style.font.display
-          color: board.ink.selectedText
+          color: board.answer ? board.selectedFill : board.hoverFill
+          border.width: board.answer ? 1 : 0
+          border.color: board.ink.border
+          Accessible.role: board.answer ? Accessible.Button : Accessible.StaticText
+          Accessible.name: result.text
+          Accessible.onPressAction: board.copyAnswer()
+          RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: board.gap
+            anchors.rightMargin: board.gap
+            spacing: board.gap
+            Rectangle {
+              visible: !!board.answer?.swatch
+              implicitWidth: Style.space(44)
+              implicitHeight: Style.space(44)
+              radius: Style.cornerRadius
+              color: board.answer?.swatch || "transparent"
+              border.width: 1
+              border.color: Util.alpha(board.ink.text, 0.35)
+            }
+            Label {
+              id: result
+              Layout.fillWidth: true
+              text: board.answerText()
+              fontSizeMode: Text.HorizontalFit
+              minimumPixelSize: Style.font.body
+              font.pixelSize: board.answer ? Style.font.display : Style.font.title
+            }
+            Label {
+              visible: !!board.answer
+              text: ""
+              opacity: 0.7
+              font.family: Style.font.family
+              font.pixelSize: Style.font.heading
+            }
+          }
+          MouseArea {
+            anchors.fill: parent
+            enabled: board.answer !== null
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: board.copyAnswer()
+          }
         }
         Repeater {
           model: board.answer?.alternatives || []
           Action {
             required property string modelData
-            Layout.alignment: Qt.AlignHCenter
-            Layout.maximumWidth: board.width - board.gap * 4
+            Layout.fillWidth: true
+            leading: true
             label: modelData
             glyph: ""
             onTriggered: board.run(["wl-copy", "--", modelData])
           }
         }
         Label {
-          Layout.alignment: Qt.AlignHCenter
+          Layout.fillWidth: true
+          Layout.topMargin: Style.space(4)
           visible: !!board.pair && !!board.answer
+          opacity: 0.75
+          font.pixelSize: Style.font.bodySmall
           text: !visible ? "" : board.pair.terms ? tr.t("rateTotal").arg(board.exchange.table.date)
             : tr.t("rateLine").arg(board.pair.from).arg(Commons.I18n.formatNumber(board.answer.rate))
               .arg(board.pair.to).arg(board.exchange.table.date)
         }
         Label {
-          Layout.alignment: Qt.AlignHCenter
+          Layout.fillWidth: true
           visible: !!board.pair && (!!board.exchange?.errorKey || board.oldRates)
           text: visible ? tr.t(board.exchange?.errorKey || "oldRates") : ""
-          Layout.maximumWidth: board.width - board.gap * 4
           wrapMode: Text.Wrap
         }
         RowLayout {
-          Layout.alignment: Qt.AlignHCenter
+          Layout.topMargin: Style.space(4)
+          visible: !!board.pair
           Action {
-            visible: board.answer !== null
-            label: tr.t("copy")
-            glyph: ""
-            filled: true
-            onTriggered: board.copyAnswer()
-          }
-          Action {
-            visible: !!board.pair
             enabled: !!board.exchange && !board.exchange.busy
             label: tr.t(board.exchange?.busy ? "fetching" : "refreshRates")
             filled: true
@@ -579,6 +660,7 @@ Rectangle {
           Action {
             visible: !!board.pair && !board.pair.terms
             label: tr.t("reverse")
+            filled: true
             onTriggered: board.filterBy(board.pair.amount + " " + board.pair.to + " to " + board.pair.from)
           }
         }
@@ -625,54 +707,6 @@ Rectangle {
       }
     }
 
-    Label {
-      visible: !board.power && !board.calculating && board.height >= Style.space(440)
-      Layout.fillWidth: true
-      opacity: 0.65
-      font.pixelSize: Style.font.bodySmall
-      text: places.missing ? tr.t("missing").arg(places.missing) : board.menuPins?.failed ? tr.t("pinError")
-        : board.shortcutMode ? tr.t("placeHint")
-        : board.help ? tr.t("exampleHint") : board.windowsOnly ? tr.t("windowHint") : board.actionsOnly ? tr.t("actionHint") : tr.t("hint")
-    }
-    RowLayout {
-      visible: !board.power && board.options?.links !== false && board.height >= Style.space(400)
-      Layout.fillWidth: true
-      spacing: board.gap
-      Repeater {
-        model: [
-          ["settings", "", ["omarchy-menu", "summon", "setup"]],
-          ["themes", "", ["omarchy-launch-browser", "https://themes.omarchy.org/"]],
-          ["plugins", "", ["omarchy-launch-browser", "https://plugins.omarchy.org/"]]
-        ]
-        Action {
-          required property var modelData
-          Layout.fillWidth: true
-          Layout.preferredWidth: 1
-          label: tr.t(modelData[0])
-          glyph: modelData[1]
-          filled: true
-          onTriggered: board.run(modelData[2])
-        }
-      }
-      Action {
-        visible: board.hasTaskline
-        Layout.fillWidth: true
-        Layout.preferredWidth: 1
-        label: tr.t("tasks")
-        glyph: "󰐰"
-        filled: true
-        onTriggered: board.run(["omarchy-shell", "shell", "summon", "foxems.taskline", "{}"])
-      }
-      Action {
-        visible: board.hasReel
-        Layout.fillWidth: true
-        Layout.preferredWidth: 1
-        label: tr.t("reel")
-        glyph: "󰋩"
-        filled: true
-        onTriggered: board.run(["omarchy-shell", "foxems.wallpaper-reel", "open"])
-      }
-    }
     Rectangle {
       Layout.fillWidth: true
       implicitHeight: 1
@@ -680,27 +714,21 @@ Rectangle {
     }
     RowLayout {
       Layout.fillWidth: true
-      Action {
-        Layout.maximumWidth: board.width * 0.30
-        label: Quickshell.env("USER") || tr.t("home")
-        glyph: ""
-        onTriggered: {
-          board.power = false
-          board.pending = ""
-          board.filterBy("~")
-          search.selectAll()
-        }
-      }
-      Item { Layout.fillWidth: true }
-      Action {
-        label: "Switchboard"
-        glyph: ""
-        visible: !!board.options && board.width >= Style.space(480)
-        onTriggered: board.configuring = true
+      spacing: Style.space(4)
+      Label {
+        Layout.fillWidth: true
+        opacity: board.problem ? 1 : 0.7
+        font.pixelSize: Style.font.bodySmall
+        // Icon buttons name themselves here while hovered or focused.
+        text: board.problem || (helpButton.active ? tr.t("examples") + "  ·  F1"
+          : preferencesButton.active ? tr.t("preferences") + "  ·  Ctrl+,"
+          : powerButton.active ? tr.t("power") : tr.t(board.hint))
       }
       Action {
+        id: helpButton
         label: tr.t("examples")
-        visible: board.width >= Style.space(440)
+        glyph: ""
+        compact: true
         onTriggered: {
           board.power = false
           board.pending = ""
@@ -708,8 +736,19 @@ Rectangle {
         }
       }
       Action {
+        id: preferencesButton
+        label: tr.t("preferences")
+        glyph: ""
+        compact: true
+        visible: !!board.options
+        onTriggered: board.configuring = true
+      }
+      Action {
+        id: powerButton
         label: tr.t("power")
         glyph: ""
+        compact: true
+        selected: board.power
         onTriggered: {
           board.pending = ""
           board.power = !board.power

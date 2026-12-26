@@ -201,6 +201,21 @@ ShellRoot {
           board.activate(board.results[0], false)
           check(host.tasksFilter === "Firefox" && board.query === "> tasks Firefox", "Forward Taskline filter")
           taskline.target = ""
+          board.filterBy("~")
+          board.filterBy("Edit")
+          check(board.results.some(row => row.entry?.id === "Editor"), "Apps return when plain text replaces a prefix")
+          board.openSection("windows")
+          check(board.query === "@Edit" && board.section === "windows" && board.results.length === 2, "Tabs keep plain search text")
+          events.keyClick(Qt.Key_Tab, Qt.ControlModifier, 0)
+          check(board.query === ">" && board.section === "actions", "Ctrl+Tab moves to the next tab")
+          events.keyClick(Qt.Key_Backtab, Qt.ControlModifier | Qt.ShiftModifier, 0)
+          check(board.section === "windows", "Ctrl+Shift+Tab moves back")
+          board.openSection("all")
+          check(board.section === "all" && !board.query, "All apps tab")
+          board.openSection("pins")
+          check(board.section === "pins" && !board.browsing, "Pinned tab")
+          check(board.whereabouts("Editor") === "1 2" && !board.whereabouts("Files"), "Workspace badges")
+          board.filterBy("> tasks")
           break
         case 13:
           check(!board.hasTaskline && !board.results.length, "Taskline removed")

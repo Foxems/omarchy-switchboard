@@ -11,7 +11,6 @@ StateFile {
       currency: Currency.codes.includes(data.currency) ? data.currency : "CZK",
       columns: [4, 5, 6].includes(data.columns) ? data.columns : 4,
       dim: [0, 0.5, 1].includes(data.dim) ? data.dim : 1,
-      links: data.links !== false,
       indicators: data.indicators !== false
     }
   }

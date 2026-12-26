@@ -158,11 +158,6 @@ ColumnLayout {
         values: [false, true]
         labels: [page.strings.t("off"), page.strings.t("on")]
       }
-      Choice {
-        setting: "links"
-        values: [false, true]
-        labels: [page.strings.t("off"), page.strings.t("on")]
-      }
     }
     GridLayout {
       id: currencies

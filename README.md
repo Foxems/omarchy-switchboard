@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="assets/pinned.webp"><img src="assets/pinned.webp" width="48%" alt="Pinned apps, Settings, Themes, Plugins, home folder and Power"></a>
+  <a href="assets/pinned.webp"><img src="assets/pinned.webp" width="48%" alt="Pinned apps with shortcut numbers, workspace badges and view tabs"></a>
   <a href="assets/search.webp"><img src="assets/search.webp" width="48%" alt="Open windows with workspace numbers and a minimized document"></a><br>
   <sub>Pinned apps · Windows — offscreen renders with sample apps and window titles</sub>
 </p>
@@ -31,30 +31,32 @@ Already installed? Run `omarchy plugin update foxems.switchboard`. If the old me
 
 Starting with **0.4.0**, open **Switchboard** to compare the running dock version with the installed manifest. If they differ, you can restart the shell after confirmation. This is a local check, not a request to GitHub. It cannot detect two builds with the same version.
 
-With **0.6.2** and [Wallpaper Reel](https://github.com/Foxems/omarchy-wallpaper-reel) enabled, click **Reel** in the links row or type `> reel` to open the gallery. The stock wallpaper action stays available.
+With [Wallpaper Reel](https://github.com/Foxems/omarchy-wallpaper-reel) enabled, choose **Reel** under **Actions** or type `> reel` to open the gallery. The stock wallpaper action stays available.
 
 ## Controls
 
 | To… | Use |
 | --- | --- |
 | Browse every app | **All apps**. With no visible pins, this is the starting view. |
+| Switch views | Click a tab or press **Ctrl + Tab** / **Ctrl + Shift + Tab**. Moving from a plain search to **Windows** or **Actions** keeps your text. |
 | Launch an app | Type a name, move with the arrows, then press **Enter**. |
-| Open a favorite | **Ctrl + 1** through **Ctrl + 9** open the corresponding visible pin in grid order while the search field has focus. |
+| Open a favorite | **Ctrl + 1** through **Ctrl + 9** open the corresponding visible pin in grid order while the search field has focus. The number is shown on each tile. |
 | Start another search | **Ctrl + L** focuses and selects the search text. |
 | Use app-specific commands | Right-click an app and select **Application shortcuts**. Only shown if the app publishes desktop actions, such as Brave's New Incognito Window. |
 | Find an open window | Select **Windows** or type `@` followed by a title or app name. **Enter** switches to it. **Shift + Enter** launches the associated app again if available. |
 | Open a setting | Select **Actions** or try `> wifi`, `> volume`, `> wallpaper` or `> shortcuts`. The field never executes typed commands. |
-| Open [Taskline](https://github.com/Foxems/omarchy-taskline) | Click **Tasks** or type `> tasks` with Taskline on the bar. Switchboard 0.6.0 and Taskline 0.2.0 open the manager inside the launcher. **← Switchboard** returns to your search. Older versions open the bar panel instead. |
+| Open [Taskline](https://github.com/Foxems/omarchy-taskline) | Choose **Task Manager** under **Actions** or type `> tasks` with Taskline on the bar. Switchboard 0.6.0 and Taskline 0.2.0 open the manager inside the launcher. **← Switchboard** returns to your search. Older versions open the bar panel instead. |
 | Jump to a task or page | With Taskline 0.3.0, type `> tasks firefox` to filter processes, or `> tasks cpu`, `> tasks startup`, `> tasks services` or `> tasks settings` to open a page. |
 | Pin an app | **Ctrl + P** toggles a Switchboard pin. Right-click or **Shift + F10** opens separate controls for Switchboard and the dock. |
 | Reorder pins | Drag one pinned app onto another slot, or use **Ctrl + Left / Right**. |
 | Remove an app | Choose **Remove app…** in its actions, then confirm. Omarchy handles launcher removal or package uninstallation. |
 | Copy a calculation | Type `(48 + 12) * 1.21` and press **Enter** to copy `72.6`. |
 | Return to the previous view | **Esc** clears a search, backs out or closes the menu. |
-| Open Places | Click your username or type `~`. Press **Enter** for Home. |
-| Try an example | Press **F1**, type `?` or click **Examples**. Select a query to edit it in the search field. |
-| Customize Switchboard | Click **Switchboard** or press **Ctrl + ,** in the search field. |
-| Explore Omarchy | **Settings** opens Setup. [Themes](https://themes.omarchy.org/) and [Plugins](https://plugins.omarchy.org/) open in your browser. |
+| Open Places | Select **Places** or type `~`. Press **Enter** for Home. |
+| Try an example | Press **F1**, type `?` or click the **?** button. Select a query to edit it in the search field. |
+| Customize Switchboard | Click the sliders button or press **Ctrl + ,** in the search field. |
+| Explore Omarchy | Under **Actions**, **Settings** opens Setup. **Get more themes** and **Get more plugins** open the [Themes](https://themes.omarchy.org/) and [Plugins](https://plugins.omarchy.org/) galleries in your browser. |
+| See where an app is running | The badge on a tile lists its workspaces. A dash means every window is minimized. |
 
 <p align="center">
   <a href="assets/actions.webp"><img src="assets/actions.webp" width="48%" alt="Searchable Wi-Fi, sound, Bluetooth, display and wallpaper actions"></a>
@@ -72,7 +74,7 @@ Paste an absolute folder path, `~/Projects`, a local `file:///` URL or an HTTPS 
 
 **Make it your own.** Paste `https://github.com/yourname/project`, press **Ctrl + P**, clear search and right-click the pin → **Rename shortcut**. Give each project its own name, even if all of them live on the same site. Clear the name to restore the default. Names are searchable alongside the original destination. **Ctrl + Enter** opens a selected folder in your editor. **Ctrl + Shift + C** copies a folder path or website link.
 
-Click your username to see standard folders and drives mounted under `/run/media`, `/media`, `/mnt` or `/data`. Switchboard reads `lsblk` once when you enter Places. It never mounts, ejects or scans the contents of drives. Disconnected project pins stay in the grid; opening a missing folder shows an error.
+Open **Places** to see standard folders and drives mounted under `/run/media`, `/media`, `/mnt` or `/data`. Switchboard reads `lsblk` once when you enter Places. It never mounts, ejects or scans the contents of drives. Disconnected project pins stay in the grid; opening a missing folder shows an error.
 
 <p align="center">
   <a href="assets/project.webp"><img src="assets/project.webp" width="48%" alt="Project actions for Files, terminal, editor and clipboard"></a>
@@ -80,7 +82,7 @@ Click your username to see standard folders and drives mounted under `/run/media
   <sub>Project actions · Switchboard preferences</sub>
 </p>
 
-**Preferences.** Pick four, five or six columns, change background dimming, and toggle running indicators and the quick links row. Settings save to `~/.config/omarchy/switchboard.json`. Resetting preferences leaves pins alone. Pins include the full path or link in plain text, so only pin URLs you want to keep.
+**Preferences.** Pick four, five or six columns, change background dimming, and toggle the workspace badges on running apps. Settings save to `~/.config/omarchy/switchboard.json`. Resetting preferences leaves pins alone. Pins include the full path or link in plain text, so only pin URLs you want to keep.
 
 ## Currency
 
@@ -99,7 +101,7 @@ Only **Refresh** contacts the [European Central Bank](https://www.ecb.europa.eu/
 ## Calculator
 
 <p align="center">
-  <a href="assets/calculator.webp"><img src="assets/calculator.webp" width="48%" alt="2.5 GiB converted to 2560 MiB with Copy result"></a>
+  <a href="assets/calculator.webp"><img src="assets/calculator.webp" width="48%" alt="2.5 GiB converted to 2560 MiB, ready to copy"></a>
   <a href="assets/power.webp"><img src="assets/power.webp" width="48%" alt="Lock, Log out, Restart and Shut down controls"></a><br>
   <sub>Calculator · Power — offscreen renders</sub>
 </p>

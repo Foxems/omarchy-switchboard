@@ -9,7 +9,9 @@ const shortcuts = [
   ["themePicker", "", "theme themes", "omarchy.image-picker", { source: "themes" }],
   ["shortcuts", "", "keyboard shortcuts keybindings", "omarchy.menu", { mode: "keybindings" }],
   ["settings", "", "settings setup", "omarchy.menu", { menu: "setup" }],
-  ["taskManager", "󰐰", "taskline task manager tasks processes cpu ram", "foxems.taskline"]
+  ["taskManager", "󰐰", "taskline task manager tasks processes cpu ram", "foxems.taskline"],
+  ["themes", "", "browse get more themes", "https://themes.omarchy.org/"],
+  ["plugins", "", "browse get more plugins", "https://plugins.omarchy.org/"]
 ]
 
 function normalize(text) {
@@ -57,6 +59,7 @@ function search(query, apps, items, byId, translate, hasTaskline, hasReel) {
       if (!task && !matches(title + " " + aliases)) continue
       const row = { title, glyph, command: ["omarchy-shell", "shell", "summon", target, JSON.stringify(payload || {})] }
       if (target === "foxems.wallpaper-reel") row.command = ["omarchy-shell", target, "open"]
+      if (target.startsWith("https:")) row.command = ["omarchy-launch-browser", target]
       if (task) row.title += " · " + task
       if (actionsOnly || normalize(title) === filter || aliases.split(" ").includes(filter)) exact.push(row)
       else actions.push(row)
