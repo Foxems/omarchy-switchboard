@@ -115,5 +115,7 @@
   "refreshHint": "Ctrl+R obnovit kurzy  ·  Esc smazat",
   "clearHint": "Esc smazat",
   "powerHint": "Esc zpět",
-  "preferences": "Předvolby Switchboardu"
+  "preferences": "Předvolby Switchboardu",
+  "openOn": "Otevřeno na ploše %1",
+  "more": "Pravý klik: více"
 }

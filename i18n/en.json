@@ -115,5 +115,7 @@
   "refreshHint": "Ctrl+R refresh rates  ·  Esc clear",
   "clearHint": "Esc clear",
   "powerHint": "Esc back",
-  "preferences": "Switchboard preferences"
+  "preferences": "Switchboard preferences",
+  "openOn": "Open on workspace %1",
+  "more": "Right-click for more"
 }

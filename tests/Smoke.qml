@@ -115,6 +115,8 @@ ShellRoot {
           board.closeActions()
           const x = board.width * 0.15
           const y = board.height * 0.34
+          events.mouseMove(board, x, y + 2, 1, Qt.NoButton, 0)
+          check(board.tileHint.startsWith("Ctrl+1  ·  ") && board.tileHint.includes("1, 2"), "Hover explains the tile numbers: " + board.tileHint)
           events.mousePress(board, x, y, Qt.LeftButton, 0, 0)
           events.mouseMove(board, x * 2.5, y, 1, Qt.LeftButton, 0)
           events.mouseRelease(board, x * 2.5, y, Qt.LeftButton, 0, 0)

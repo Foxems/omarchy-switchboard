@@ -56,7 +56,7 @@ With [Wallpaper Reel](https://github.com/Foxems/omarchy-wallpaper-reel) enabled,
 | Try an example | Press **F1**, type `?` or click the **?** button. Select a query to edit it in the search field. |
 | Customize Switchboard | Click the sliders button or press **Ctrl + ,** in the search field. |
 | Explore Omarchy | Under **Actions**, **Settings** opens Setup. **Get more themes** and **Get more plugins** open the [Themes](https://themes.omarchy.org/) and [Plugins](https://plugins.omarchy.org/) galleries in your browser. |
-| See where an app is running | The badge on a tile lists its workspaces. A dash means every window is minimized. |
+| See where an app is running | The badge on a tile lists its workspaces. A dash means every window is minimized. Hover a tile to see its shortcut and workspace spelled out in the footer. |
 
 <p align="center">
   <a href="assets/actions.webp"><img src="assets/actions.webp" width="48%" alt="Searchable Wi-Fi, sound, Bluetooth, display and wallpaper actions"></a>

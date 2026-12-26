@@ -52,6 +52,15 @@ Rectangle {
     : calculating ? (answer ? "calcHint" : "clearHint")
     : help ? "exampleHint" : section === "places" ? "placeHint" : section === "windows" ? "windowHint"
     : section === "actions" ? "actionHint" : section === "pins" ? "hint" : section === "all" ? "allHint" : "resultHint"
+  // Spells out the shortcut number and workspace badge of the tile under the pointer.
+  readonly property string tileHint: {
+    const tile = grid.hovered
+    if (!tile || query || power) return ""
+    const parts = []
+    if (!browsing && tile.index < 9) parts.push("Ctrl+" + (tile.index + 1))
+    if (tile.spaces) parts.push(tile.spaces === "–" ? tr.t("minimized") : tr.t("openOn").arg(tile.spaces.replace(/ /g, ", ")))
+    return parts.length ? parts.concat(tr.t("more")).join("  ·  ") : ""
+  }
   readonly property bool browsing: showAll || query !== "" || !pins.length
   property bool showAll: false
   property bool configuring: false
@@ -411,6 +420,7 @@ Rectangle {
         property string previousQuery: ""
         property int savedIndex: 0
         property int dropIndex: -1
+        property Item hovered: null
         function resetSelection() {
           // A live window title change can refresh the model between keystrokes.
           if (!board.query || previousQuery !== board.query) savedIndex = 0
@@ -523,6 +533,10 @@ Rectangle {
             id: mouse
             anchors.fill: parent
             hoverEnabled: true
+            onContainsMouseChanged: {
+              if (containsMouse) grid.hovered = tile
+              else if (grid.hovered === tile) grid.hovered = null
+            }
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             property point start
             property bool moving: false
@@ -722,7 +736,7 @@ Rectangle {
         // Icon buttons name themselves here while hovered or focused.
         text: board.problem || (helpButton.active ? tr.t("examples") + "  ·  F1"
           : preferencesButton.active ? tr.t("preferences") + "  ·  Ctrl+,"
-          : powerButton.active ? tr.t("power") : tr.t(board.hint))
+          : powerButton.active ? tr.t("power") : board.tileHint || tr.t(board.hint))
       }
       Action {
         id: helpButton
