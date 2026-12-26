@@ -4,7 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.Commons as Commons
 
-// Omarchy 4.6.1 Ui/OverlayWindow.qml (MIT). Only focus confirmation differs.
+// Omarchy 4.6.3 Ui/OverlayWindow.qml (MIT). Only focus confirmation differs.
 // Map a fresh fullscreen surface on each open and let the compositor place it
 // on the focused output so placement never races stale client-side focus state.
 // Keep its first frames transparent until Qt receives the output's geometry

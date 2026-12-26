@@ -19,7 +19,7 @@
 
 ## Install
 
-Switchboard targets **Omarchy 4.6.1** with the built-in dock enabled. If you already use a replacement dock, switch back to the original first.
+Switchboard targets **Omarchy 4.6.3** with the built-in dock enabled. If you already use a replacement dock, switch back to the original first.
 
 ```sh
 omarchy plugin install https://github.com/Foxems/omarchy-switchboard.git --enable
@@ -151,7 +151,7 @@ Run `omarchy plugin enable foxems.switchboard` to switch back, or `omarchy plugi
 
 ## Inside
 
-Omarchy 4.6.1 bundles its Apps grid with the dock. Switchboard uses `clonedFrom: omarchy.dock` so Omarchy swaps the **whole dock service** rather than stacking two docks or patching system files. The Apps button and the dock IPC command both toggle the same on-demand menu.
+Omarchy 4.6.3 bundles its Apps grid with the dock. Switchboard uses `clonedFrom: omarchy.dock` so Omarchy swaps the **whole dock service** rather than stacking two docks or patching system files. The Apps button and the dock IPC command both toggle the same on-demand menu.
 
 The menu uses the shell's app library and a virtualized grid. Closing it unloads the menu. There is no calculator daemon, polling loop, usage history or background network access. The dock still runs its normal window tracking and watches the dock configuration for changes.
 
@@ -168,6 +168,6 @@ python tests/smoke.py
 bash tests/compatibility.sh
 ```
 
-**Maintainers:** the compatibility check flags changes to the upstream dock, app API and overlay against the packaged 4.6.1 baseline. A mismatch is a review prompt, not proof of breakage. `LauncherWindow.qml` is derived from Omarchy's MIT-licensed `Ui/OverlayWindow.qml` with focus confirmation deferred one event turn. Prefer the upstream component again when it handles delayed focus without the binding loop. Review upstream diffs before refreshing checksums. Keep the running version in `Dock.qml` in sync with `manifest.json`; the smoke test checks this.
+**Maintainers:** the compatibility check flags changes to the upstream dock, app API and overlay against the packaged 4.6.3 baseline. A mismatch is a review prompt, not proof of breakage. `LauncherWindow.qml` is derived from Omarchy's MIT-licensed `Ui/OverlayWindow.qml` with focus confirmation deferred one event turn. Prefer the upstream component again when it handles delayed focus without the binding loop. Review upstream diffs before refreshing checksums. Keep the running version in `Dock.qml` in sync with `manifest.json`; the smoke test checks this.
 
-Based on the [Omarchy dock](https://github.com/omacom/omarchy/tree/quattro/shell/plugins/dock) from the 4.6.1 package. `DockMovePreview.qml` and `DockModel.js` are upstream files; `Dock.qml` and `DockWindow.qml` adapt the service and Apps button. See the [shell plugin manual](https://omarchy.org/manual/shell-plugins/) and [MIT license](LICENSE).
+Based on the [Omarchy dock](https://github.com/omacom/omarchy/tree/quattro/shell/plugins/dock) from the 4.6.3 package. `DockMovePreview.qml` and `DockModel.js` are upstream files; `Dock.qml` and `DockWindow.qml` adapt the service and Apps button. See the [shell plugin manual](https://omarchy.org/manual/shell-plugins/) and [MIT license](LICENSE).
