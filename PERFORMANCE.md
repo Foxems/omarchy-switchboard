@@ -1,6 +1,6 @@
-# Switchboard 0.4.0 vs Omarchy 4.6.1
+# Switchboard 0.8.0 vs Omarchy 4.6.3
 
-In this isolated comparison, Switchboard took 1–2 ms longer to set up synchronously and used about 3 MiB more process memory before first open. Both menus reached QML reveal readiness in roughly the same time. Treat small differences as noise, not a speed ranking.
+In this isolated comparison, Switchboard was ready in about 7 ms against 11–12 ms for the stock menu, and used about 4 MiB more process memory before first open. Treat small differences as noise, not a speed ranking.
 
 ## Reproduce
 
@@ -17,18 +17,18 @@ The fixture models one focused monitor at 1x, with focus arriving one event turn
 
 ## Results
 
-Three paired runs with 31 visible apps each. Each run used five warm-up cycles and 50 timed open/search/close cycles. Times are **median / p95 in milliseconds** within each run. Process RSS is in MiB. The 25-cycle sample is taken immediately after initiating close, before deferred destruction; the final sample follows three idle seconds.
+Three paired runs with 37 visible apps each. Each run used five warm-up cycles and 50 timed open/search/close cycles. Times are **median / p95 in milliseconds** within each run. Process RSS is in MiB. The 25-cycle sample is taken immediately after initiating close, before deferred destruction; the final sample follows three idle seconds.
 
 | Dock | Open call | Reveal ready | Five searches | RSS before / 25 / 55 | Scale loops |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Stock 1 | 4 / 5 | 12 / 17 | 10 / 11 | 72.64 / 102.10 / 86.38 | 55 |
-| Switchboard 1 | 5 / 6 | 11 / 13 | 9 / 10 | 75.62 / 109.68 / 85.81 | 0 |
-| Stock 2 | 4 / 5 | 12 / 14 | 9 / 11 | 72.67 / 109.93 / 86.21 | 55 |
-| Switchboard 2 | 5 / 6 | 10 / 12 | 9 / 11 | 75.59 / 111.47 / 87.73 | 0 |
-| Stock 3 | 4 / 5 | 12 / 20 | 10 / 11 | 72.62 / 109.98 / 86.34 | 55 |
-| Switchboard 3 | 6 / 7 | 12 / 19 | 9 / 10 | 75.90 / 110.17 / 86.29 | 0 |
+| Stock 1 | 4 / 5 | 11.5 / 13 | 9 / 10 | 72.80 / 111.56 / 87.64 | 55 |
+| Switchboard 1 | 3 / 4 | 7 / 9 | 7 / 8 | 77.23 / 111.81 / 88.20 | 0 |
+| Stock 2 | 4 / 5 | 12 / 15 | 9 / 10 | 72.66 / 110.94 / 87.38 | 55 |
+| Switchboard 2 | 3 / 4 | 7 / 8 | 7 / 8 | 77.04 / 111.91 / 88.32 | 0 |
+| Stock 3 | 4 / 5 | 11 / 16 | 9 / 10 | 72.92 / 111.54 / 87.49 | 55 |
+| Switchboard 3 | 3 / 4 | 7 / 8 | 7 / 8 | 77.06 / 112.13 / 88.32 | 0 |
 
-- **Reveal ready** includes the open call, ending when `contentRevealed` is set. It does not measure when pixels reach a physical screen.
+- **Reveal ready** includes the open call, ending when `contentRevealed` is set. It does not measure when pixels reach a physical screen, nor the 120 ms fade that follows. Typing works during the fade.
 - **Five searches** is the combined synchronous cost of `t`, `te`, `ter`, `term`, `terminal`, not five rendered frames. The clock has millisecond resolution.
 - **Idle CPU** was below `/proc` tick resolution in all six three-second samples. This does not establish zero CPU usage. RSS includes Qt, Quickshell and shared libraries, not just plugin allocations.
 - **Limits:** short runs do not rule out long-term memory growth. Test fractional scaling, multiple monitors, large libraries and real GPU presentation separately. Do not extrapolate these numbers to another machine.

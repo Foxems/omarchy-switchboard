@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as directory:
     env.pop("WAYLAND_DISPLAY", None)
     result = subprocess.run(["qs", "--no-color", "-p", directory], env=env, timeout=10,
                             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    if result.returncode or "Switchboard smoke passed" not in result.stdout or "WARN qml" in result.stdout:
+    if result.returncode or "Switchboard smoke passed" not in result.stdout or "WARN qml" in result.stdout or "WARN scene" in result.stdout:
         raise SystemExit(result.stdout)
     if json.loads((work / "pins.json").read_text()) != ["Files"]:
         raise SystemExit("The last pin edit was not saved")

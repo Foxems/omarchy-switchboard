@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
@@ -41,8 +42,23 @@ Item {
       }
     }
 
+    RectangularShadow {
+      anchors.fill: board
+      visible: board.visible
+      opacity: board.opacity
+      radius: board.radius
+      blur: Style.space(48)
+      offset.y: Style.space(12)
+      color: Qt.rgba(0, 0, 0, 0.4)
+    }
     Board {
       id: board
+      // Short enough to stay out of the way of typing, which works from the first frame.
+      readonly property bool arrived: overlay.contentRevealed
+      opacity: arrived ? 1 : 0
+      scale: arrived ? 1 : 0.98
+      Behavior on opacity { enabled: board.arrived; NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+      Behavior on scale { enabled: board.arrived; NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic } }
       visible: !tasks.active
       readonly property var reserved: overlay.targetMonitor?.lastIpcObject?.reserved || []
       anchors.centerIn: parent

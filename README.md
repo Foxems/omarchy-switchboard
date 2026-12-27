@@ -12,9 +12,9 @@
 </p>
 
 <p align="center">
-  <a href="assets/pinned.webp"><img src="assets/pinned.webp" width="48%" alt="Pinned apps with shortcut numbers, workspace badges and view tabs"></a>
-  <a href="assets/search.webp"><img src="assets/search.webp" width="48%" alt="Open windows with workspace numbers and a minimized document"></a><br>
-  <sub>Pinned apps · Windows — offscreen renders with sample apps and window titles</sub>
+  <a href="assets/pinned.webp"><img src="assets/pinned.webp" width="48%" alt="Pinned apps in named groups, with dots under running apps"></a>
+  <a href="assets/search.webp"><img src="assets/search.webp" width="48%" alt="Search results grouped into apps, windows and actions"></a><br>
+  <sub>Pinned apps in groups · Search — offscreen renders with sample apps and window titles</sub>
 </p>
 
 ## Install
@@ -39,15 +39,18 @@ With [Wallpaper Reel](https://github.com/Foxems/omarchy-wallpaper-reel) enabled,
 | --- | --- |
 | Browse every app | **All apps**. With no visible pins, this is the starting view. |
 | Switch views | Click a tab or press **Ctrl + Tab** / **Ctrl + Shift + Tab**. Moving from a plain search to **Windows** or **Actions** keeps your text. |
-| Launch an app | Type a name, move with the arrows, then press **Enter**. |
-| Open a favorite | **Ctrl + 1** through **Ctrl + 9** open the corresponding visible pin in grid order while the search field has focus. The number is shown on each tile. |
+| Open an app | Type a name, move with the arrows, then press **Enter**. A running app comes forward from its workspace. **Shift + Enter** or **Shift + click** opens a new window. Terminal and Agent open a new window every time, as they do in the dock. |
+| Open a favorite | Hold **Ctrl** to show numbers on your pins. **Ctrl + 1–9** opens the first nine and **Ctrl + Shift + 1–9** the next nine. The keys go by position, so they also work on a Czech layout. |
 | Start another search | **Ctrl + L** focuses and selects the search text. |
-| Use app-specific commands | Right-click an app and select **Application shortcuts**. Only shown if the app publishes desktop actions, such as Brave's New Incognito Window. |
-| Find an open window | Select **Windows** or type `@` followed by a title or app name. **Enter** switches to it. **Shift + Enter** launches the associated app again if available. |
-| Open a setting | Select **Actions** or try `> wifi`, `> volume`, `> wallpaper` or `> shortcuts`. The field never executes typed commands. |
+| Use app-specific commands | Right-click an app. Its published actions, such as Brave's New Incognito Window, are in the menu, under **Application shortcuts** when there are more than three. |
+| Find an open window | Select **Windows** or type `@` followed by a title or app name. **Enter** switches to it. **Shift + Enter** opens a new window of that app. |
+| Run an action | Type `mute`, `screenshot`, `night light`, `clipboard` or `lock`, or browse them all under **Actions**. The field never executes typed commands. |
+| End the session | Type `restart` or `shutdown`, or use the power button. Switchboard asks first, with **Cancel** selected. |
 | Open [Taskline](https://github.com/Foxems/omarchy-taskline) | Choose **Task Manager** under **Actions** or type `> tasks` with Taskline on the bar. Switchboard 0.6.0 and Taskline 0.2.0 open the manager inside the launcher. **← Switchboard** returns to your search. Older versions open the bar panel instead. |
 | Jump to a task or page | With Taskline 0.3.0, type `> tasks firefox` to filter processes, or `> tasks cpu`, `> tasks startup`, `> tasks services` or `> tasks settings` to open a page. |
-| Pin an app | **Ctrl + P** toggles a Switchboard pin. Right-click or **Shift + F10** opens separate controls for Switchboard and the dock. |
+| Pin an app | **Ctrl + P** toggles a Switchboard pin. Unpinned something by mistake? **Ctrl + Z** or **Undo** brings it back within six seconds. |
+| Open an app's menu | Right-click, or press **Shift + F10**. It holds the app's own shortcuts and separate pins for Switchboard and the dock. |
+| Group pins | Choose **Move to group** in the menu, or drag a pin onto one in the group. Click a group's name to rename it. Clearing the name dissolves the group. |
 | Reorder pins | Drag one pinned app onto another slot, or use **Ctrl + Left / Right**. |
 | Remove an app | Choose **Remove app…** in its actions, then confirm. Omarchy handles launcher removal or package uninstallation. |
 | Copy a calculation | Type `(48 + 12) * 1.21` and press **Enter** to copy `72.6`. |
@@ -56,7 +59,7 @@ With [Wallpaper Reel](https://github.com/Foxems/omarchy-wallpaper-reel) enabled,
 | Try an example | Press **F1**, type `?` or click the **?** button. Select a query to edit it in the search field. |
 | Customize Switchboard | Click the sliders button or press **Ctrl + ,** in the search field. |
 | Explore Omarchy | Under **Actions**, **Settings** opens Setup. **Get more themes** and **Get more plugins** open the [Themes](https://themes.omarchy.org/) and [Plugins](https://plugins.omarchy.org/) galleries in your browser. |
-| See where an app is running | The badge on a tile lists its workspaces. A dash means every window is minimized. Hover a tile to see its shortcut and workspace spelled out in the footer. |
+| See where an app is running | Each dot under a tile is an open window, up to three. Hollow dots mean every window is minimized. Hover a tile to see its shortcut and workspaces in the footer. |
 
 <p align="center">
   <a href="assets/actions.webp"><img src="assets/actions.webp" width="48%" alt="Searchable Wi-Fi, sound, Bluetooth, display and wallpaper actions"></a>
@@ -64,9 +67,9 @@ With [Wallpaper Reel](https://github.com/Foxems/omarchy-wallpaper-reel) enabled,
   <sub>System actions · App actions</sub>
 </p>
 
-**Pins.** Switchboard follows the dock until you edit or reorder a menu pin. From then on the two lists are independent. An empty list opens All apps. The menu order lives in `~/.config/omarchy/switchboard-pins.json`, outside the plugin checkout, so it survives updates and removal. To follow the dock again, disable Switchboard, move that file aside and re-enable the plugin.
+**Pins.** Switchboard follows the dock until you edit or reorder a menu pin. From then on the two lists are independent. An empty list opens All apps. Pins, their order and groups live in `~/.config/omarchy/switchboard-pins.json`, outside the plugin checkout, so it survives updates and removal. To follow the dock again, disable Switchboard, move that file aside and re-enable the plugin.
 
-**Search.** Plain text searches apps, pinned shortcuts, dock windows and actions together. Prefixes narrow the results. Window titles stay in memory. Some actions, such as audio and network, need the corresponding Omarchy panel to be available.
+**Search.** Plain text searches apps, pinned shortcuts, dock windows and actions together, under a heading for each. If nothing matches, Switchboard looks for a near miss, so `wfi` still finds Wi-Fi. Prefixes narrow the results. Window titles stay in memory. Some actions, such as audio and network, need the corresponding Omarchy panel to be available.
 
 ## Projects
 
@@ -82,7 +85,7 @@ Open **Places** to see standard folders and drives mounted under `/run/media`, `
   <sub>Project actions · Switchboard preferences</sub>
 </p>
 
-**Preferences.** Pick four, five or six columns, change background dimming, and toggle the workspace badges on running apps. Settings save to `~/.config/omarchy/switchboard.json`. Resetting preferences leaves pins alone. Pins include the full path or link in plain text, so only pin URLs you want to keep.
+**Preferences.** Pick four, five or six columns, change background dimming, and toggle the dots under running apps. Settings save to `~/.config/omarchy/switchboard.json`. Resetting preferences leaves pins alone. Pins include the full path or link in plain text, so only pin URLs you want to keep.
 
 ## Currency
 
@@ -155,7 +158,7 @@ Omarchy 4.6.3 bundles its Apps grid with the dock. Switchboard uses `clonedFrom:
 
 The menu uses the shell's app library and a virtualized grid. Closing it unloads the menu. There is no calculator daemon, polling loop, usage history or background network access. The dock still runs its normal window tracking and watches the dock configuration for changes.
 
-**Differences from stock:** use app actions rather than dragging an app out to the dock. The menu omits package versions. The third-party app API doesn't expose per-app dock click modes, so the dock uses standard window focus behavior.
+**Differences from stock:** use app actions rather than dragging an app out to the dock. The menu omits package versions. The third-party app API doesn't expose per-app dock click modes, so only Omarchy's Terminal and Agent launchers are known to want a new window each time.
 
 **Dependencies and privacy.** Like other shell plugins, this runs unsandboxed with your user permissions. Review the source and update diff before installing. It uses Omarchy's shell, launcher and system commands, Quickshell, `wl-copy`, `xdg-open`, `lsblk` and `test`. Only explicit ECB refresh needs `curl`. Native actions are provided by installed applications, not Switchboard. Neither search text nor recent activity is saved; only explicitly pinned destinations and their labels are stored alongside your preferences. Don't pin private sign-in links.
 

@@ -5,11 +5,11 @@ import qs.Commons as Commons
 Item {
   id: tab
   required property string label
-  property string shortcut: ""
+  property string glyph: ""
   property bool current: false
   readonly property var ink: Commons.Color.menu
   signal triggered()
-  implicitWidth: caption.implicitWidth + (shortcut ? key.implicitWidth + Style.space(6) : 0) + Style.space(20)
+  implicitWidth: caption.implicitWidth + (glyph ? symbol.implicitWidth + Style.space(7) : 0) + Style.space(20)
   activeFocusOnTab: true
   Accessible.role: Accessible.PageTab
   Accessible.name: label
@@ -20,35 +20,30 @@ Item {
   Keys.onSpacePressed: event => { if (!event.isAutoRepeat) triggered() }
   Rectangle {
     anchors.fill: parent
-    anchors.bottomMargin: Style.space(4)
     radius: Style.cornerRadius
-    color: hit.containsMouse || tab.activeFocus ? Util.alpha(tab.ink.text, 0.06) : "transparent"
+    color: Util.alpha(tab.ink.text, tab.current ? 0.11 : hit.containsMouse || tab.activeFocus ? 0.06 : 0)
     border.width: tab.activeFocus ? 1 : 0
-    border.color: tab.ink.border
+    border.color: Commons.Color.accent
+    Behavior on color { ColorAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
   }
   Row {
     anchors.centerIn: parent
-    anchors.verticalCenterOffset: -Style.space(2)
-    spacing: Style.space(6)
+    spacing: Style.space(7)
+    opacity: tab.current || hit.containsMouse || tab.activeFocus ? 1 : caption.quietOpacity
+    Label {
+      id: symbol
+      visible: !!tab.glyph
+      anchors.verticalCenter: parent.verticalCenter
+      text: tab.glyph
+      font.family: Style.font.family
+    }
     Label {
       id: caption
+      anchors.verticalCenter: parent.verticalCenter
       text: tab.label
-      opacity: tab.current || hit.containsMouse || tab.activeFocus ? 1 : 0.7
-      width: Math.min(implicitWidth, Math.max(0, tab.width - Style.space(12) - (key.visible ? key.width + Style.space(6) : 0)))
+      font.pixelSize: Style.font.body
+      width: Math.min(implicitWidth, Math.max(0, tab.width - Style.space(12) - (symbol.visible ? symbol.width + Style.space(7) : 0)))
     }
-    Label {
-      id: key
-      visible: !!tab.shortcut
-      text: tab.shortcut
-      opacity: 0.5
-    }
-  }
-  Rectangle {
-    visible: tab.current
-    anchors.bottom: parent.bottom
-    width: parent.width
-    height: Math.max(2, Style.space(2))
-    color: tab.ink.border
   }
   MouseArea {
     id: hit

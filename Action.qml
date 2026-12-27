@@ -22,9 +22,11 @@ Rectangle {
   Accessible.role: Accessible.Button
   Accessible.name: label
   Accessible.onPressAction: triggered()
-  color: active || selected ? Util.alpha(ink.text, 0.12) : filled ? Util.alpha(ink.text, 0.055) : "transparent"
-  border.width: activeFocus || selected ? 1 : 0
-  border.color: ink.border
+  color: Util.alpha(ink.text, hit.pressed ? 0.22 : selected ? 0.18 : active ? 0.12 : filled ? 0.055 : 0)
+  // Accent marks keyboard focus only. A chosen option is brighter instead.
+  border.width: activeFocus ? 1 : 0
+  border.color: Commons.Color.accent
+  Behavior on color { ColorAnimation { duration: Style.duration(100); easing.type: Easing.OutCubic } }
   Keys.onReturnPressed: event => { if (!event.isAutoRepeat) triggered() }
   Keys.onEnterPressed: event => { if (!event.isAutoRepeat) triggered() }
   Keys.onSpacePressed: event => { if (!event.isAutoRepeat) triggered() }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import "Currency.js" as Currency
 
 ColumnLayout {
@@ -57,7 +58,7 @@ ColumnLayout {
     Label {
       visible: !page.choosingCurrency
       text: page.strings.t("runningVersion").arg(page.version)
-      opacity: 0.65
+      quiet: true
     }
     Action {
       label: page.strings.t("back")
@@ -97,22 +98,35 @@ ColumnLayout {
     }
   }
 
-  component Choice: RowLayout {
+  // A setting on its own card.
+  component Card: Rectangle {
+    id: card
+    default property alias content: line.data
+    property string caption
+    Layout.fillWidth: true
+    implicitHeight: Style.space(50)
+    radius: Style.cornerRadius
+    color: Util.alpha(Commons.Color.menu.text, 0.04)
+    RowLayout {
+      id: line
+      anchors.fill: parent
+      anchors.leftMargin: Style.space(14)
+      anchors.rightMargin: Style.space(8)
+      spacing: Style.space(4)
+      Label { Layout.fillWidth: true; text: card.caption }
+    }
+  }
+  component Choice: Card {
     id: choice
     required property string setting
     required property var values
     required property var labels
-    Layout.fillWidth: true
-    Label {
-      Layout.fillWidth: true
-      text: page.strings.t(choice.setting)
-    }
+    caption: page.strings.t(setting)
     Repeater {
       model: choice.values
       Action {
         required property var modelData
         required property int index
-        filled: true
         label: choice.labels[index]
         selected: page.store.values[choice.setting] === modelData
         onTriggered: page.store.change(choice.setting, modelData)
@@ -131,10 +145,9 @@ ColumnLayout {
       id: choices
       width: parent.width
       visible: !page.choosingCurrency
-      spacing: Style.space(12)
-      RowLayout {
-        Layout.fillWidth: true
-        Label { Layout.fillWidth: true; text: page.strings.t("defaultCurrency") }
+      spacing: Style.space(6)
+      Card {
+        caption: page.strings.t("defaultCurrency")
         Action {
           id: currencyButton
           label: page.store.values.currency
@@ -184,7 +197,7 @@ ColumnLayout {
     Layout.fillWidth: true
     Label {
       Layout.fillWidth: true
-      opacity: 0.75
+      quiet: true
       text: page.strings.t(page.store.failed ? "settingsError" : "autoSave")
       wrapMode: Text.Wrap
     }

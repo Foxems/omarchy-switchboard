@@ -1,17 +1,42 @@
 // Search text is only a filter. Commands and their arguments are fixed here.
+function summon(target, payload) {
+  return ["omarchy-shell", "shell", "summon", target, JSON.stringify(payload || {})]
+}
+
+// Captures wait until the launcher has left the screen.
+function afterClosing(command) { return ["bash", "-c", "sleep 0.3; exec " + command] }
+
+// [group, key, glyph, aliases, command]. No command means the session ends, so
+// the board asks first.
 const shortcuts = [
-  ["wifi", "", "network wifi wi-fi", "omarchy.network"],
-  ["audio", "", "audio sound volume microphone", "omarchy.audio"],
-  ["bluetooth", "󰂯", "bluetooth", "omarchy.bluetooth"],
-  ["display", "", "display monitor screen", "omarchy.monitor"],
-  ["wallpaper", "", "wallpaper background", "omarchy.image-picker", { source: "backgrounds" }],
-  ["reel", "󰋩", "wallpaper reel live video playlist", "foxems.wallpaper-reel"],
-  ["themePicker", "", "theme themes", "omarchy.image-picker", { source: "themes" }],
-  ["shortcuts", "", "keyboard shortcuts keybindings", "omarchy.menu", { mode: "keybindings" }],
-  ["settings", "", "settings setup", "omarchy.menu", { menu: "setup" }],
-  ["taskManager", "󰐰", "taskline task manager tasks processes cpu ram", "foxems.taskline"],
-  ["themes", "", "browse get more themes", "https://themes.omarchy.org/"],
-  ["plugins", "", "browse get more plugins", "https://plugins.omarchy.org/"]
+  ["quick", "wifi", "", "network wifi wi-fi internet", summon("omarchy.network")],
+  ["quick", "audio", "", "audio sound volume microphone", summon("omarchy.audio")],
+  ["quick", "bluetooth", "󰂯", "bluetooth", summon("omarchy.bluetooth")],
+  ["quick", "display", "", "display monitor screen resolution", summon("omarchy.monitor")],
+  ["quick", "mute", "󰖁", "mute unmute silence volume", ["omarchy-audio-output-volume", "mute-toggle"]],
+  ["quick", "micMute", "󰍭", "mute unmute mic microphone", ["omarchy-audio-input-mute"]],
+  ["quick", "nightlight", "󰔎", "night light nightlight blue warm", ["omarchy-toggle-nightlight"]],
+  ["quick", "dnd", "󰂛", "do not disturb dnd silence notifications", ["omarchy-toggle-notification-silencing"]],
+  ["quick", "awake", "󰅶", "stay awake caffeine idle sleep", ["omarchy-toggle-idle"]],
+  ["capture", "screenshot", "", "screenshot capture print screen", afterClosing("omarchy-capture-screenshot")],
+  ["capture", "record", "", "screen record recording video capture", afterClosing("omarchy-capture-screenrecording")],
+  ["capture", "copyText", "󰴑", "ocr text capture extract", afterClosing("omarchy-capture-text")],
+  ["capture", "pickColor", "󰃉", "color colour picker eyedropper hex", afterClosing("hyprpicker -a")],
+  ["look", "wallpaper", "", "wallpaper background", summon("omarchy.image-picker", { source: "backgrounds" })],
+  ["look", "reel", "󰋩", "wallpaper reel live video playlist", ["omarchy-shell", "foxems.wallpaper-reel", "open"]],
+  ["look", "themePicker", "", "theme themes", summon("omarchy.image-picker", { source: "themes" })],
+  ["look", "themes", "", "browse get more themes", ["omarchy-launch-browser", "https://themes.omarchy.org/"]],
+  ["look", "plugins", "", "browse get more plugins", ["omarchy-launch-browser", "https://plugins.omarchy.org/"]],
+  ["system", "taskManager", "󰐰", "taskline task manager tasks processes cpu ram", summon("foxems.taskline")],
+  ["system", "settings", "", "settings setup preferences", summon("omarchy.menu", { menu: "setup" })],
+  ["system", "shortcuts", "", "keyboard shortcuts keybindings", summon("omarchy.menu", { mode: "keybindings" })],
+  ["system", "clipboard", "󰅇", "clipboard history paste copy", summon("omarchy.clipboard")],
+  ["system", "emoji", "", "emoji emojis smiley symbols", summon("omarchy.emojis")],
+  ["system", "update", "󰚰", "update upgrade packages", ["omarchy-launch-floating-terminal-with-presentation", "omarchy-update"]],
+  ["power", "lock", "", "lock screen", ["omarchy-system-lock"]],
+  ["power", "logout", "󰍃", "log out logout sign out", null],
+  ["power", "reboot", "󰜉", "restart reboot", null],
+  ["power", "shutdown", "󰐥", "shut down shutdown power off poweroff turn off", null]
 ]
 
 function normalize(text) {
@@ -38,46 +63,112 @@ function taskFilter(query) {
   return match ? match[1].trim().slice(0,128) : ""
 }
 
+// Edits between two words, counting swapped neighbours as one.
+function distance(a, b) {
+  let before = []
+  let row = Array.from({ length: b.length + 1 }, (unused, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) next[j] = Math.min(next[j], before[j - 2] + 1)
+    }
+    before = row
+    row = next
+  }
+  return row[b.length]
+}
+
+// How far a mistyped word is from a text, or -1. The first letter has to be right
+// and longer words may have two mistakes. Unfinished words count too. The shell's
+// engine has no Unicode classes, so words are split at common punctuation.
+function typo(term, text) {
+  const allowed = term.length < 3 ? 0 : term.length < 6 ? 1 : 2
+  let best = -1
+  for (const word of normalize(text).split(/[\s&·.,:;\/()_-]+/)) {
+    if (!word || word[0] !== term[0]) continue
+    for (const part of new Set([word, word.slice(0, term.length), word.slice(0, term.length + 1)])) {
+      if (Math.abs(part.length - term.length) > allowed) continue
+      const edits = distance(term, part)
+      if (edits <= allowed && (best < 0 || edits < best)) best = edits
+    }
+  }
+  return best
+}
+
+function typos(terms, text) {
+  let total = 0
+  for (const term of terms) {
+    const edits = typo(term, text)
+    if (edits < 0) return -1
+    total += edits
+  }
+  return total
+}
+
+// Rows carry a kind, which the list shows as a heading. Rows of one kind are
+// always next to each other.
 function search(query, apps, items, byId, translate, hasTaskline, hasReel) {
   const windowsOnly = query.startsWith("@")
   const actionsOnly = query.startsWith(">")
   const filter = normalize(query.replace(/^[@>]/, "").trim())
-  const terms = filter.split(/\s+/)
+  const terms = filter.split(/\s+/).filter(Boolean)
+  const task = taskFilter(query)
   function matches(text) {
     const haystack = normalize(text)
     return terms.every(term => haystack.includes(term))
   }
 
-  const actions = []
-  const exact = []
+  const all = []
   if (!windowsOnly) {
-    for (const [key, glyph, aliases, target, payload] of shortcuts) {
-      if (target === "foxems.taskline" && !hasTaskline) continue
-      if (target === "foxems.wallpaper-reel" && !hasReel) continue
+    for (const [group, key, glyph, aliases, command] of shortcuts) {
+      if (key === "taskManager" && !hasTaskline) continue
+      if (key === "reel" && !hasReel) continue
       const title = translate(key)
-      const task = target === "foxems.taskline" && taskFilter(query)
-      if (!task && !matches(title + " " + aliases)) continue
-      const row = { title, glyph, command: ["omarchy-shell", "shell", "summon", target, JSON.stringify(payload || {})] }
-      if (target === "foxems.wallpaper-reel") row.command = ["omarchy-shell", target, "open"]
-      if (target.startsWith("https:")) row.command = ["omarchy-launch-browser", target]
-      if (task) row.title += " · " + task
-      if (actionsOnly || normalize(title) === filter || aliases.split(" ").includes(filter)) exact.push(row)
-      else actions.push(row)
+      const row = { title, glyph, text: title + " " + aliases, kind: actionsOnly ? group : "actions" }
+      if (command) row.command = command
+      else row.power = key
+      row.exact = normalize(title) === filter || aliases.split(" ").includes(filter)
+      if (task && key === "taskManager") {
+        row.title += " · " + task
+        row.text = filter
+      }
+      all.push(row)
     }
-    if (actionsOnly) return exact
+  }
+  const actions = all.filter(row => matches(row.text))
+  if (actionsOnly && actions.length) return actions
+
+  const open = []
+  if (!actionsOnly) {
+    for (const item of items) {
+      const app = byId.get(item.key)?.entry
+      for (const win of item.windows) {
+        if (!win.toplevel) continue
+        const title = win.toplevel.title || app?.name || item.key
+        open.push({ title, win, app, text: title + " " + (app?.name || item.key), kind: windowsOnly ? "" : "windows" })
+      }
+    }
+  }
+  const windows = open.filter(row => matches(row.text))
+  if (windowsOnly && windows.length) return windows
+
+  const found = actionsOnly || windowsOnly ? [] : apps.map(row => ({ entry: row.entry, kind: "apps" }))
+  if (!found.length && !windows.length && !actions.length) {
+    if (!terms.length) return []
+    const candidates = all.concat(open)
+    if (!actionsOnly && !windowsOnly) {
+      for (const row of byId.values()) candidates.push({ entry: row.entry, text: (row.entry.name || "") + " " + (row.entry.genericName || "") })
+    }
+    return candidates.map(row => ({ row, edits: typos(terms, row.text) })).filter(guess => guess.edits >= 0)
+      .sort((a, b) => a.edits - b.edits).slice(0, 6).map(guess => Object.assign(guess.row, { kind: "guess" }))
   }
 
-  const windows = []
-  for (const item of items) {
-    const app = byId.get(item.key)?.entry
-    for (const win of item.windows) {
-      if (!win.toplevel) continue
-      const title = win.toplevel.title || app?.name || item.key
-      if (!matches(title + " " + (app?.name || item.key))) continue
-      windows.push({ title, win, app })
-    }
-  }
-  if (windowsOnly) return windows
   // Keep the shell's app ranking, but don't bury open documents under long lists.
-  return exact.concat(apps.slice(0, 3), windows, actions, apps.slice(3))
+  const rest = windows.length || actions.length ? found.splice(5) : []
+  for (const row of rest) row.kind = "moreApps"
+  // "wifi" leads with the action, but "text" still leads with Text Editor.
+  const exact = actions.some(row => row.exact) && !found.some(row => normalize(row.entry.name || "").startsWith(filter))
+  if (exact) actions.sort((a, b) => b.exact - a.exact)
+  return exact ? actions.concat(found, windows, rest) : found.concat(windows, actions, rest)
 }

@@ -16,7 +16,7 @@ Item {
   property var shell: null
   property var manifest: null
   // The shell can refresh the manifest independently of the cached QML.
-  readonly property string runningVersion: "0.7.0"
+  readonly property string runningVersion: "0.8.0"
 
   readonly property var appLibrary: shell ? shell.appLibrary : null
   // The third-party shell facade doesn't expose the host's config objects.
@@ -239,19 +239,29 @@ Item {
     if (entry && root.appLibrary) root.appLibrary.launch(entry.id, entry.name)
   }
 
-  function activate(item) {
-    if (!item) return
+  // The plugin app API leaves out X-Omarchy-Dock-Click. Omarchy's own launchers
+  // that ask for a fresh window every time are known by name.
+  function clickMode(key) {
+    if (root.appLibrary && root.appLibrary.dockClickMode) return root.appLibrary.dockClickMode(key)
+    return /^omarchy-(terminal|agent)(-|$)/.test(key) ? "new" : ""
+  }
+
+  // The window that opening an app brings forward, or null to launch it.
+  function clickWindow(item) {
+    if (!item) return null
     var monitor = Hyprland.focusedMonitor
     var workspaceId = monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
-    var mode = root.appLibrary && root.appLibrary.dockClickMode ? root.appLibrary.dockClickMode(item.key) : ""
-    var index = DockModel.pickClickWindow(mode, item.windows.map(function(window) {
+    var index = DockModel.pickClickWindow(root.clickMode(item.key), item.windows.map(function(window) {
       return { workspaceId: window.workspaceId, minimized: window.minimized, activated: window.toplevel.activated }
     }), workspaceId)
-    if (index < 0) {
-      root.launch(item)
-      return
-    }
-    root.bringForward(item.windows[index])
+    return index < 0 ? null : item.windows[index]
+  }
+
+  function activate(item) {
+    if (!item) return
+    var window = root.clickWindow(item)
+    if (window) root.bringForward(window)
+    else root.launch(item)
   }
 
   property var pendingNoAnimUnsets: []

@@ -31,6 +31,7 @@ ShellRoot {
   function sortedEntries(query) { return apps.filter(row => row.entry.id.includes(query)) }
   function launch(id, name) { activated = id }
   function bringForward(win) { activated = win.toplevel.title }
+  function clickWindow(item) { return item?.windows[0] || null }
 
   FloatingWindow {
     visible: true
@@ -56,10 +57,6 @@ ShellRoot {
   function hasPlainTitle(item) {
     if (item.text === "<b>Draft</b>" && item.textFormat === Text.PlainText) return true
     return item.children.some(child => hasPlainTitle(child))
-  }
-  function fitsNine(item) {
-    if (item instanceof GridView) return item.count === 9 && item.contentHeight <= item.height
-    return item.children.some(child => fitsNine(child))
   }
   function hasVersionMismatch(item) {
     return item.mismatch === true || item.children.some(child => hasVersionMismatch(child))
@@ -134,7 +131,7 @@ ShellRoot {
           host.menuPins.custom = host.apps.map(row => row.entry.id)
           break
         case 6:
-          check(fitsNine(board), "The ninth pin must fit without scrolling")
+          check(board.arrangement.slots.length === 9 && board.arrangement.height + Style.space(224) <= board.height, "The ninth pin must fit without scrolling")
           board.filterBy("~")
           check(board.results.length >= 1 && board.results[0].entry.target === Quickshell.env("HOME"), "Home folder")
           board.filterBy("/media/Example Drive/Projects")
@@ -175,7 +172,9 @@ ShellRoot {
           board.filterBy("z")
           check(board.results[0].title === "z", "Rename project and search by alias")
           events.keyClick(Qt.Key_2, Qt.ControlModifier, 0)
-          check(host.activated === "Editor", "Launch by pin position")
+          check(host.activated === "Notes", "A number brings the running app forward")
+          board.activate(board.pins[1], true)
+          check(host.activated === "Editor", "Asking for a new window launches it")
           events.keyClick(Qt.Key_F1, 0, 0)
           check(board.help, "F1 opens examples")
           board.openActions({id: "Test", name: "Test", actions: [
@@ -187,6 +186,31 @@ ShellRoot {
           events.keyClick(Qt.Key_Return, 0, 0)
           check(host.activated === "document", "Invoke the selected desktop action")
           board.closeActions()
+          board.filterBy("shutdwn")
+          check(board.results[0]?.kind === "guess" && board.results[0].power === "shutdown", "Find a mistyped action")
+          events.keyClick(Qt.Key_Return, 0, 0)
+          check(board.menuPage === "confirmPower" && board.menuRows[1].danger, "Ending the session asks first")
+          events.keyClick(Qt.Key_Return, 0, 0)
+          check(!board.menuPage && board.query === "shutdwn", "Enter lands on Cancel")
+          board.filterBy("")
+          const before = JSON.stringify(host.menuPins.records)
+          events.keyClick(Qt.Key_P, Qt.ControlModifier, 0)
+          check(host.menuPins.keys.length === JSON.parse(before).length - 1 && board.undo, "Unpinning offers undo")
+          events.keyClick(Qt.Key_Z, Qt.ControlModifier, 0)
+          check(JSON.stringify(host.menuPins.records) === before && !board.undo, "Undo restores the pin in place")
+          board.openActions(board.pins[0].entry)
+          board.editGroup("newGroup", "")
+          events.keyClick(Qt.Key_W, 0, 0)
+          events.keyClick(Qt.Key_Return, 0, 0)
+          check(!board.menuPage && board.arrangement.heads[0]?.name === "w", "Create a group from the menu")
+          check(board.pins[board.pins.length - 1].entry.id === "Files", "Groups follow loose pins")
+          const loose = board.pins[0].pid
+          board.movePin(0, board.pins.length - 1)
+          check(host.menuPins.groupOf(loose) === "w" && board.pins[board.cursor].pid === loose, "Dropping on a group joins it")
+          events.keyPress(Qt.Key_Control, Qt.ControlModifier, 0)
+          check(board.ctrlHeld, "Holding Ctrl shows the numbers")
+          events.keyRelease(Qt.Key_Control, 0, 0)
+          check(!board.ctrlHeld, "Releasing Ctrl hides them")
           host.menuPins.save(["Files"])
           break
         case 11:
