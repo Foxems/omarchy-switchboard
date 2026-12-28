@@ -19,6 +19,7 @@ Item {
 
   Heading {
     visible: !!line.heading
+    width: parent.width
     text: line.heading
   }
   Item {
@@ -30,7 +31,10 @@ Item {
     Rectangle {
       anchors.fill: parent
       radius: Style.cornerRadius
-      color: mouse.containsMouse ? line.board.hoverFill : "transparent"
+      color: line.board.hoverFill
+      opacity: mouse.containsMouse ? 1 : 0
+      visible: opacity > 0
+      Behavior on opacity { NumberAnimation { duration: Style.duration(100); easing.type: Easing.OutCubic } }
     }
     Item {
       id: icon
@@ -39,8 +43,8 @@ Item {
       anchors.verticalCenter: parent.verticalCenter
       width: Style.space(28)
       height: width
-      scale: mouse.pressed ? 0.92 : 1
-      Behavior on scale { NumberAnimation { duration: Style.duration(100); easing.type: Easing.OutCubic } }
+      scale: mouse.pressed ? 0.88 : 1
+      Behavior on scale { NumberAnimation { duration: Style.duration(140); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
       Image {
         anchors.fill: parent
         visible: !line.symbol

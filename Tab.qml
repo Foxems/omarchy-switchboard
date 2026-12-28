@@ -7,6 +7,7 @@ Item {
   required property string label
   property string glyph: ""
   property bool current: false
+  readonly property bool hot: hit.containsMouse || activeFocus
   readonly property var ink: Commons.Color.menu
   signal triggered()
   implicitWidth: caption.implicitWidth + (glyph ? symbol.implicitWidth + Style.space(7) : 0) + Style.space(20)
@@ -21,7 +22,7 @@ Item {
   Rectangle {
     anchors.fill: parent
     radius: Style.cornerRadius
-    color: Util.alpha(tab.ink.text, tab.current ? 0.11 : hit.containsMouse || tab.activeFocus ? 0.06 : 0)
+    color: Util.alpha(tab.ink.text, hit.pressed ? 0.14 : tab.current ? 0.09 : tab.hot ? 0.06 : 0)
     border.width: tab.activeFocus ? 1 : 0
     border.color: Commons.Color.accent
     Behavior on color { ColorAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
@@ -29,13 +30,16 @@ Item {
   Row {
     anchors.centerIn: parent
     spacing: Style.space(7)
-    opacity: tab.current || hit.containsMouse || tab.activeFocus ? 1 : caption.quietOpacity
+    opacity: tab.current || tab.hot ? 1 : caption.quietOpacity
     Label {
       id: symbol
       visible: !!tab.glyph
       anchors.verticalCenter: parent.verticalCenter
       text: tab.glyph
       font.family: Style.font.family
+      color: tab.current ? Commons.Color.accent : tab.ink.text
+      scale: hit.pressed ? 0.86 : 1
+      Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
     }
     Label {
       id: caption

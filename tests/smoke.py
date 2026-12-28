@@ -11,7 +11,8 @@ repo = Path(__file__).resolve().parents[1]
 shell = Path(os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")) / "shell"
 with tempfile.TemporaryDirectory() as directory:
     work = Path(directory)
-    shutil.copytree(shell / "Commons", work / "Commons")
+    for name in ("Commons", "Ui"):
+        shutil.copytree(shell / name, work / name)
     shutil.copytree(repo / "i18n", work / "plugin/i18n")
     version = json.loads((repo / "manifest.json").read_text())["version"]
     if f'property string runningVersion: "{version}"' not in (repo / "Dock.qml").read_text():

@@ -32,6 +32,15 @@ function vertical(slots, index, step) {
   return best
 }
 
+// The same for one even grid. Down from a full row lands on the end of a short last one.
+function gridVertical(count, columns, index, step) {
+  const next = index + step * columns
+  if (next < 0) return index
+  if (next < count) return next
+  const lastRow = Math.floor((count - 1) / columns) === Math.floor(index / columns)
+  return !count || lastRow ? index : count - 1
+}
+
 // Consecutive pins that share a group name.
 function groups(pins) {
   const result = []

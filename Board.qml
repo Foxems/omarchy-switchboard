@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import "Calculator.js" as Calculator
@@ -13,13 +12,19 @@ Rectangle {
   id: board
   required property var library
   required property var dock
+  // Out of the way at once, for anything that opened something else.
   signal dismiss()
+  // Nothing was chosen, so there is time to fade.
+  signal leave()
   signal tasksRequested(string filter)
 
   readonly property var ink: Commons.Color.menu
-  readonly property Item root: board
+  // Lets children with a board property of their own refer to this one.
+  readonly property Item self: board
+  property alias strings: tr
+  property alias places: places
   readonly property int gap: Style.space(12)
-  readonly property string query: search.text.trim()
+  readonly property string query: search.input.text.trim()
   readonly property var exchange: dock?.exchange
   readonly property var options: dock?.preferences?.values
   readonly property bool hasTaskline: {
@@ -41,7 +46,7 @@ Rectangle {
   readonly property bool placesOnly: query === "~"
   readonly property var destination: Paths.fromInput(query, places.home)
   readonly property bool shortcutMode: placesOnly || !!destination
-  // Only the keyboard selection uses the accent. Hover is a faint tint.
+  // The accent marks where you are. Hover is a faint tint.
   readonly property color hoverFill: Util.alpha(ink.text, 0.05)
   // Opaque, so menus stay readable over tiles in translucent themes.
   readonly property color raised: Qt.tint(Qt.rgba(ink.background.r, ink.background.g, ink.background.b, 1), Util.alpha(ink.text, 0.07))
@@ -141,7 +146,7 @@ Rectangle {
     onTriggered: board.undo = null
   }
 
-  function focusSearch() { search.forceActiveFocus() }
+  function focusSearch() { search.input.forceActiveFocus() }
 
   function run(argv) {
     if (argv[0] === "omarchy-shell" && argv[3] === "foxems.taskline") {
@@ -191,26 +196,37 @@ Rectangle {
   }
 
   function filterBy(prefix) {
-    search.text = prefix
-    search.cursorPosition = prefix.length
+    search.input.text = prefix
+    search.input.cursorPosition = prefix.length
     focusSearch()
   }
 
   function openSection(name) {
     // Plain search text carries over, so "notes" becomes "@notes".
     const text = query && !section && !calculating && !help ? query : ""
-    if (name !== section) arrive.restart()
+    const step = sections.indexOf(name) - sections.indexOf(section)
+    if (step) arrive.play(Math.sign(step) * Style.space(20), 0)
+    tabs.sliding = true
     cursor = 0
     if (name === "pins" || name === "all") {
       showAll = name === "all"
       filterBy("")
     } else if (name === "places") filterBy("~")
     else filterBy((name === "windows" ? "@" : ">") + text)
+    tabs.sliding = false
   }
 
   function cycleSection(step) {
     const from = sections.indexOf(section)
     openSection(sections[from < 0 ? 0 : (from + step + sections.length) % sections.length])
+  }
+
+  function moveCursor(step) { cursor = Math.max(0, Math.min(results.length - 1, cursor + step)) }
+
+  function moveRow(step) {
+    if (query) moveCursor(step)
+    else if (browsing) cursor = Arrangement.gridVertical(results.length, pinColumns, cursor, step)
+    else cursor = Arrangement.vertical(arrangement.slots, cursor, step)
   }
 
   function windowCount(id) { return dock?.itemsByKey?.[id]?.windows?.length || 0 }
@@ -233,13 +249,15 @@ Rectangle {
     return !spaces ? "" : spaces === "–" ? tr.t("minimized") : tr.t("openOn").arg(spaces.replace(/ /g, ", "))
   }
 
-  // Menus open at the pointer, or beside the selection for the keyboard.
-  function showPage(page, at, above) {
+  // Menus open at the pointer, or beside the selection for the keyboard. With no
+  // place given, the open menu turns to another page.
+  function showPage(page, at, above, returning) {
     if (at) {
       menu.at = at
       menu.above = !!above
     }
     ctrlHeld = false
+    if (!at) menu.turn(returning ? -1 : 1)
     menuPage = page
     menu.cursor = editing ? -1 : 0
     menu.begin()
@@ -309,12 +327,12 @@ Rectangle {
   function back() {
     const parents = { native: "app", groups: "app", remove: "app", rename: "app", newGroup: "groups" }
     if (configuring) configuring = false
-    else if (parents[menuPage]) { showPage(parents[menuPage]); return }
-    else if (menuPage === "confirmPower" && !query) { showPage("power"); return }
+    else if (parents[menuPage]) { showPage(parents[menuPage], null, false, true); return }
+    else if (menuPage === "confirmPower" && !query) { showPage("power", null, false, true); return }
     else if (menuPage) closeActions()
-    else if (search.text) search.clear()
+    else if (search.input.text) search.input.clear()
     else if (showAll) { showAll = false; cursor = 0 }
-    else { dismiss(); return }
+    else { leave(); return }
     focusSearch()
   }
 
@@ -326,13 +344,6 @@ Rectangle {
     if (!answer) return tr.t(!pair ? "invalid" : exchange?.table ? "unavailable" : "needRates")
     if (typeof answer.value === "string") return answer.value
     return Commons.I18n.formatNumber(answer.value, answer.decimals) + (answer.symbol ? " " + answer.symbol : "")
-  }
-
-  // Number keys by position too, since the Czech top row types letters.
-  function digit(event) {
-    if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) return event.key - Qt.Key_0
-    const code = event.nativeScanCode - 9
-    return code >= 1 && code <= 9 ? code : 0
   }
 
   readonly property var menuRows: {
@@ -405,543 +416,71 @@ Rectangle {
   implicitHeight: Style.space(224) + Math.max(tileHeight * 2, Math.min(tileHeight * 4 + Style.space(56), arrangement.height))
   color: ink.background
   radius: Style.cornerRadius
-  border.width: 1
-  border.color: Util.alpha(ink.text, 0.18)
+  // The same frame as the other panels.
+  border.width: Math.max(1, Style.space(2))
+  border.color: Commons.Color.popups.border
   MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
 
-  Loader {
-    active: board.configuring
-    anchors.fill: parent
-    anchors.margins: board.gap * 2
-    focus: active
-    sourceComponent: PreferencesPage {
-      strings: tr
-      store: board.dock.preferences
-      version: board.dock.runningVersion || ""
-      onDone: board.back()
-      onRestartRequested: board.run(["omarchy", "restart", "shell"])
-    }
+  // Preferences come in from the far side, and the board returns from the near one.
+  onConfiguringChanged: {
+    if (configuring) preferencesArrive.play(gap * 2, 0)
+    else mainArrive.play(-gap * 2, 0)
   }
+  Arrive { id: preferencesArrive; view: preferences; faintest: 0.3 }
+  Arrive { id: mainArrive; view: main; faintest: 0.3 }
+  Arrive { id: arrive; view: view; faintest: 0.3 }
+
   Keys.onEscapePressed: back()
   Keys.onPressed: event => {
     if (configuring || menuPage) return
     if (event.key === Qt.Key_F1) filterBy("?")
     else if (event.key === Qt.Key_L && event.modifiers === Qt.ControlModifier) {
       focusSearch()
-      search.selectAll()
+      search.input.selectAll()
     } else if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)) {
       cycleSection(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1)
     } else return
     event.accepted = true
   }
+
+  Loader {
+    id: preferences
+    active: board.configuring
+    anchors.fill: parent
+    anchors.margins: board.gap * 2
+    transform: preferencesArrive.shift
+    focus: active
+    sourceComponent: PreferencesPage {
+      strings: tr
+      store: board.dock.preferences
+      version: board.dock.runningVersion || ""
+      onDone: board.back()
+      onClosed: board.leave()
+      onRestartRequested: board.run(["omarchy", "restart", "shell"])
+    }
+  }
   ColumnLayout {
+    id: main
     visible: !board.configuring
     anchors.fill: parent
     anchors.margins: board.gap * 2
+    transform: mainArrive.shift
     spacing: board.gap
-    Rectangle {
-      Layout.fillWidth: true
-      implicitHeight: Style.space(46)
-      radius: Style.cornerRadius
-      color: Util.alpha(board.ink.text, 0.06)
-      Label {
-        id: lens
-        anchors.left: parent.left
-        anchors.leftMargin: board.gap
-        anchors.verticalCenter: parent.verticalCenter
-        text: "\u{F002}"
-        font.family: Style.font.family
-        opacity: 0.8
-      }
-      TextInput {
-        id: search
-        anchors.left: lens.right
-        anchors.right: clearButton.visible ? clearButton.left : parent.right
-        anchors.margins: board.gap
-        anchors.verticalCenter: parent.verticalCenter
-        font.family: Style.font.menuFamily
-        font.pixelSize: Style.font.title
-        color: board.ink.text
-        selectionColor: board.ink.selectedBackground
-        selectedTextColor: board.ink.selectedText
-        maximumLength: 2048
-        selectByMouse: true
-        clip: true
-        focus: true
-        Accessible.name: tr.t("search")
-        Label {
-          visible: !search.text && !search.preeditText
-          width: parent.width
-          text: tr.t("search")
-          quiet: true
-          font: search.font
-        }
-        onAccepted: {
-          if (board.calculating) board.copyAnswer()
-          else board.activate(board.current, false)
-        }
-        onActiveFocusChanged: if (!activeFocus) board.ctrlHeld = false
-        Keys.onReleased: event => {
-          if (event.key === Qt.Key_Control) board.ctrlHeld = false
-        }
-        Keys.onPressed: event => {
-          const key = Util.readingKey(event)
-          const entry = board.current?.entry || board.current?.app
-          const ctrl = event.modifiers & Qt.ControlModifier
-          const shift = event.modifiers & Qt.ShiftModifier
-          const enter = key === Qt.Key_Return || key === Qt.Key_Enter
-          const number = ctrl ? board.digit(event) : 0
-          board.ctrlHeld = key === Qt.Key_Control || !!ctrl
-          if (number) {
-            if (!event.isAutoRepeat) board.activate(board.pins[number - 1 + (shift ? 9 : 0)], false)
-          } else if (ctrl && key === Qt.Key_Z && board.undo) {
-            board.undoUnpin()
-          } else if (ctrl && enter && entry?.target && !entry.web) {
-            if (!event.isAutoRepeat) places.open(entry, "editor")
-          } else if (ctrl && shift && key === Qt.Key_C && entry?.target) {
-            board.run(["wl-copy", "--", entry.target])
-          } else if (ctrl && key === Qt.Key_Comma) {
-            board.configuring = true
-          } else if (ctrl && key === Qt.Key_R && board.pair) {
-            board.exchange.refresh()
-          } else if (shift && enter) {
-            board.activate(board.current, true)
-          } else if (entry && (key === Qt.Key_Menu || (key === Qt.Key_F10 && shift))) {
-            board.openActions(entry)
-          } else if (ctrl && key === Qt.Key_P && entry && board.menuPins?.ready) {
-            if (!event.isAutoRepeat) board.togglePin(entry)
-          } else if (ctrl && !board.browsing && (key === Qt.Key_Left || key === Qt.Key_Right)) {
-            board.movePin(board.cursor, board.cursor + (key === Qt.Key_Left ? -1 : 1))
-          } else if (key === Qt.Key_Up || key === Qt.Key_Down) {
-            board.cursor = view.vertical(key === Qt.Key_Up ? -1 : 1)
-          } else if (!text && key === Qt.Key_Left) board.cursor = Math.max(0, board.cursor - 1)
-          else if (!text && key === Qt.Key_Right) board.cursor = Math.max(0, Math.min(board.results.length - 1, board.cursor + 1))
-          else return
-          event.accepted = true
-        }
-      }
-      Action {
-        id: clearButton
-        visible: !!search.text
-        anchors.right: parent.right
-        anchors.rightMargin: Style.space(5)
-        anchors.verticalCenter: parent.verticalCenter
-        activeFocusOnTab: false
-        compact: true
-        label: tr.t("clear")
-        glyph: "\u{F0156}"
-        onTriggered: board.filterBy("")
-      }
-    }
-
-    RowLayout {
-      Layout.fillWidth: true
-      spacing: Style.space(4)
-      Repeater {
-        model: board.sections
-        Tab {
-          required property string modelData
-          Layout.fillWidth: true
-          Layout.maximumWidth: implicitWidth
-          Layout.preferredHeight: Style.space(34)
-          label: tr.t(modelData)
-          glyph: ({ pins: "\u{F0403}", all: "\u{F003B}", windows: "\u{F05B2}", actions: "\u{F0241}", places: "\u{F024B}" })[modelData]
-          current: board.section === modelData
-          onTriggered: board.openSection(modelData)
-        }
-      }
-      Label {
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        horizontalAlignment: Text.AlignRight
-        quiet: true
-        font.pixelSize: Style.font.bodySmall
-        text: board.context ? tr.t(board.context) : ""
-      }
-    }
-
-    Item {
+    SearchField { id: search; Layout.fillWidth: true; board: board.self }
+    TabStrip { id: tabs; Layout.fillWidth: true; board: board.self }
+    Results {
       id: view
       Layout.fillWidth: true
       Layout.fillHeight: true
-      readonly property bool listing: !!board.query && !board.calculating
-      readonly property bool gridding: !board.query && board.browsing
-      readonly property bool pinning: !board.query && !board.browsing
-      readonly property Flickable scroller: listing ? list : gridding ? grid : pinned
-
-      // Keep the selection in sight. A changed model jumps, arrow keys glide.
-      function follow(jump) {
-        if (pinning) {
-          const slot = board.arrangement.slots[board.cursor]
-          if (!slot) return
-          const top = slot.row ? slot.y : 0
-          const goal = Math.max(0, Math.min(top, Math.max(slot.y + board.tileHeight - pinned.height, pinned.contentY)))
-          scrolling.stop()
-          if (jump) pinned.contentY = goal
-          else if (goal !== pinned.contentY) {
-            scrolling.to = goal
-            scrolling.start()
-          }
-          return
-        }
-        const target = listing ? list : grid
-        target.currentIndex = board.results.length ? board.cursor : -1
-        if (!jump) return
-        if (board.cursor <= 0) target.positionViewAtBeginning()
-        else target.positionViewAtIndex(board.cursor, listing ? ListView.Contain : GridView.Contain)
-      }
-
-      function vertical(step) {
-        const count = board.results.length
-        if (pinning) return Arrangement.vertical(board.arrangement.slots, board.cursor, step)
-        const next = board.cursor + step * (listing ? 1 : board.pinColumns)
-        if (next < 0) return board.cursor
-        if (next < count) return next
-        const lastRow = Math.floor((count - 1) / board.pinColumns) === Math.floor(board.cursor / board.pinColumns)
-        return listing || lastRow ? board.cursor : count - 1
-      }
-
-      function anchor() {
-        const item = pinning ? tiles.itemAt(board.cursor) : (listing ? list : grid).currentItem
-        return item ? item.mapToItem(board, item.width * (listing ? 0.4 : 0.6), item.height * 0.6)
-          : view.mapToItem(board, width / 2, 0)
-      }
-
-      NumberAnimation { id: arrive; target: view; property: "opacity"; from: 0.3; to: 1; duration: Style.duration(140); easing.type: Easing.OutCubic }
-
-      Flickable {
-        id: pinned
-        anchors.fill: parent
-        visible: view.pinning
-        contentHeight: board.arrangement.height
-        boundsBehavior: Flickable.StopAtBounds
-        clip: true
-        property int dropIndex: -1
-        readonly property real cellWidth: Math.floor(width / board.pinColumns)
-        NumberAnimation { id: scrolling; target: pinned; property: "contentY"; duration: Style.duration(140); easing.type: Easing.OutCubic }
-
-        function xOf(col) { return (Commons.I18n.rightToLeft ? board.pinColumns - 1 - col : col) * cellWidth }
-
-        // The slot under a point. Past the end of a short row counts as its last tile.
-        function slotAt(at) {
-          const side = Math.floor(at.x / cellWidth)
-          const col = Commons.I18n.rightToLeft ? board.pinColumns - 1 - side : side
-          let found = -1
-          board.arrangement.slots.forEach((slot, i) => {
-            if (at.y >= slot.y && at.y < slot.y + board.tileHeight && slot.col <= col) found = i
-          })
-          return found
-        }
-
-        Repeater {
-          model: board.arrangement.heads
-          Heading {
-            id: groupHead
-            required property var modelData
-            x: Commons.I18n.rightToLeft ? pinned.width - width : 0
-            y: modelData.y
-            width: Math.min(implicitWidth + Style.space(12), pinned.width)
-            text: modelData.name
-            quiet: !groupMouse.containsMouse
-            Accessible.role: Accessible.Button
-            Accessible.name: tr.t("renameGroup") + ": " + modelData.name
-            MouseArea {
-              id: groupMouse
-              anchors.fill: parent
-              hoverEnabled: true
-              acceptedButtons: Qt.LeftButton | Qt.RightButton
-              cursorShape: Qt.PointingHandCursor
-              onClicked: board.editGroup("renameGroup", groupHead.modelData.name, groupHead.mapToItem(board, Style.space(8), groupHead.height))
-            }
-          }
-        }
-        Selection {
-          id: mark
-          readonly property var slot: board.arrangement.slots[board.cursor]
-          visible: !!slot
-          inset: Style.space(2)
-          x: slot ? pinned.xOf(slot.col) : 0
-          y: slot ? slot.y : 0
-          width: pinned.cellWidth
-          height: board.tileHeight
-          Behavior on x { NumberAnimation { duration: Style.duration(110); easing.type: Easing.OutCubic } }
-          Behavior on y { NumberAnimation { duration: Style.duration(110); easing.type: Easing.OutCubic } }
-        }
-        Repeater {
-          id: tiles
-          // Matching by pin keeps each tile alive, so a reorder can slide it.
-          model: ScriptModel { values: board.pins; objectProp: "pid" }
-          Tile {
-            id: tile
-            required property var modelData
-            required property int index
-            readonly property var slot: board.arrangement.slots[index]
-            property bool placed: false
-            Component.onCompleted: Qt.callLater(() => { placed = true })
-            board: root
-            row: modelData
-            position: index
-            width: pinned.cellWidth
-            height: board.tileHeight
-            x: slot ? pinned.xOf(slot.col) : 0
-            y: slot ? slot.y : 0
-            Behavior on x { enabled: tile.placed; NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
-            Behavior on y { enabled: tile.placed; NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
-            draggable: true
-            selected: board.cursor === index
-            dropTarget: pinned.dropIndex === index
-            number: index < 9 ? String(index + 1) : index < 18 ? "⇧" + (index - 8) : ""
-            onDragMoved: at => {
-              const point = mapToItem(pinned.contentItem, at.x, at.y)
-              const spot = pinned.slotAt(point)
-              pinned.dropIndex = spot === index ? -1 : spot
-              const edge = point.y - pinned.contentY
-              const nudge = edge < Style.space(20) ? -1 : edge > pinned.height - Style.space(20) ? 1 : 0
-              pinned.contentY = Math.max(0, Math.min(pinned.contentHeight - pinned.height, pinned.contentY + nudge * Style.space(8)))
-            }
-            onDropped: {
-              const target = pinned.dropIndex
-              pinned.dropIndex = -1
-              board.movePin(index, target)
-            }
-            onDragCanceled: pinned.dropIndex = -1
-          }
-        }
-      }
-
-      GridView {
-        id: grid
-        anchors.fill: parent
-        visible: view.gridding
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        model: view.gridding ? board.results : []
-        cellWidth: Math.floor(width / board.pinColumns)
-        cellHeight: board.tileHeight
-        highlight: Selection { inset: Style.space(2) }
-        highlightMoveDuration: Style.duration(110)
-        delegate: Tile {
-          required property var modelData
-          required property int index
-          board: root
-          row: modelData
-          position: index
-          selected: GridView.isCurrentItem
-          width: grid.cellWidth
-          height: grid.cellHeight
-        }
-      }
-
-      ListView {
-        id: list
-        anchors.fill: parent
-        visible: view.listing
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        model: view.listing ? board.results : []
-        highlight: Selection { headroom: list.currentItem?.headroom || 0 }
-        highlightMoveDuration: Style.duration(90)
-        highlightMoveVelocity: -1
-        highlightResizeDuration: 0
-        delegate: ResultRow {
-          required property var modelData
-          required property int index
-          width: list.width
-          // Rows of one kind share a heading. Open windows have none.
-          heading: modelData.kind && modelData.kind !== board.results[index - 1]?.kind ? tr.t(modelData.kind) : ""
-          board: root
-          row: modelData
-        }
-      }
-
-      Rectangle {
-        readonly property Flickable of: view.scroller
-        visible: !board.calculating && of.contentHeight > of.height + 1
-        anchors.right: parent.right
-        anchors.rightMargin: -Style.space(9)
-        width: Math.max(2, Style.space(3))
-        radius: width / 2
-        height: of.visibleArea.heightRatio * of.height
-        y: of.visibleArea.yPosition * of.height
-        color: Util.alpha(board.ink.text, of.moving ? 0.45 : 0.25)
-      }
-      Column {
-        anchors.centerIn: parent
-        width: parent.width
-        spacing: Style.space(8)
-        visible: !board.calculating && !board.results.length
-        Label {
-          anchors.horizontalCenter: parent.horizontalCenter
-          text: board.windowsOnly ? "\u{F05B2}" : "\u{F0349}"
-          font.family: Style.font.family
-          font.pixelSize: Style.space(36)
-          opacity: 0.35
-        }
-        Label {
-          anchors.horizontalCenter: parent.horizontalCenter
-          text: tr.t(board.windowsOnly ? "noWindows" : "empty")
-        }
-        Label {
-          anchors.horizontalCenter: parent.horizontalCenter
-          visible: !board.windowsOnly
-          text: tr.t("emptyHelp")
-          font.pixelSize: Style.font.bodySmall
-          quiet: true
-        }
-      }
-      ColumnLayout {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        visible: board.calculating
-        spacing: Style.space(6)
-        Rectangle {
-          Layout.fillWidth: true
-          implicitHeight: Style.space(68)
-          radius: Style.cornerRadius
-          color: board.answer ? Util.alpha(board.ink.text, 0.09) : board.hoverFill
-          border.width: board.answer ? 1 : 0
-          border.color: Commons.Color.accent
-          Accessible.role: board.answer ? Accessible.Button : Accessible.StaticText
-          Accessible.name: result.text
-          Accessible.onPressAction: board.copyAnswer()
-          RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: board.gap
-            anchors.rightMargin: board.gap
-            spacing: board.gap
-            Rectangle {
-              visible: !!board.answer?.swatch
-              implicitWidth: Style.space(44)
-              implicitHeight: Style.space(44)
-              radius: Style.cornerRadius
-              color: board.answer?.swatch || "transparent"
-              border.width: 1
-              border.color: Util.alpha(board.ink.text, 0.35)
-            }
-            Label {
-              id: result
-              Layout.fillWidth: true
-              text: board.answerText()
-              fontSizeMode: Text.HorizontalFit
-              minimumPixelSize: Style.font.body
-              font.pixelSize: board.answer ? Style.font.display : Style.font.title
-            }
-            Label {
-              visible: !!board.answer
-              text: ""
-              opacity: 0.7
-              font.family: Style.font.family
-              font.pixelSize: Style.font.heading
-            }
-          }
-          MouseArea {
-            anchors.fill: parent
-            enabled: board.answer !== null
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: board.copyAnswer()
-          }
-        }
-        Repeater {
-          model: board.answer?.alternatives || []
-          Action {
-            required property string modelData
-            Layout.fillWidth: true
-            leading: true
-            label: modelData
-            glyph: ""
-            onTriggered: board.run(["wl-copy", "--", modelData])
-          }
-        }
-        Label {
-          Layout.fillWidth: true
-          Layout.topMargin: Style.space(4)
-          visible: !!board.pair && !!board.answer
-          quiet: true
-          font.pixelSize: Style.font.bodySmall
-          text: !visible ? "" : board.pair.terms ? tr.t("rateTotal").arg(board.exchange.table.date)
-            : tr.t("rateLine").arg(board.pair.from).arg(Commons.I18n.formatNumber(board.answer.rate))
-              .arg(board.pair.to).arg(board.exchange.table.date)
-        }
-        Label {
-          Layout.fillWidth: true
-          visible: !!board.pair && (!!board.exchange?.errorKey || board.oldRates)
-          text: visible ? tr.t(board.exchange?.errorKey || "oldRates") : ""
-          wrapMode: Text.Wrap
-        }
-        RowLayout {
-          Layout.topMargin: Style.space(4)
-          visible: !!board.pair
-          Action {
-            enabled: !!board.exchange && !board.exchange.busy
-            label: tr.t(board.exchange?.busy ? "fetching" : "refreshRates")
-            filled: true
-            onTriggered: board.exchange.refresh()
-          }
-          Action {
-            visible: !!board.pair && !board.pair.terms
-            label: tr.t("reverse")
-            filled: true
-            onTriggered: board.filterBy(board.pair.amount + " " + board.pair.to + " to " + board.pair.from)
-          }
-        }
-      }
+      transform: arrive.shift
+      board: board.self
     }
-
     Rectangle {
       Layout.fillWidth: true
       implicitHeight: 1
       color: Util.alpha(board.ink.text, 0.12)
     }
-    RowLayout {
-      Layout.fillWidth: true
-      spacing: Style.space(4)
-      HintBar {
-        Layout.fillWidth: true
-        visible: !notice.visible
-        // Icon buttons name themselves here while hovered or focused.
-        text: helpButton.active ? "F1 " + tr.t("examples") : preferencesButton.active ? "Ctrl+, " + tr.t("preferences")
-          : powerButton.active ? tr.t("power") : board.tileHint || tr.t(board.hint)
-      }
-      Label {
-        id: notice
-        Layout.fillWidth: true
-        visible: !!text
-        font.pixelSize: Style.font.bodySmall
-        text: board.problem || (board.undo ? tr.t("unpinned").arg(board.undo.title) : "")
-      }
-      Action {
-        visible: !!board.undo && !board.problem
-        label: tr.t("undo") + "  Ctrl+Z"
-        glyph: "\u{F054C}"
-        filled: true
-        activeFocusOnTab: false
-        onTriggered: board.undoUnpin()
-      }
-      Action {
-        id: helpButton
-        label: tr.t("examples")
-        glyph: "\u{F128}"
-        compact: true
-        onTriggered: board.filterBy("?")
-      }
-      Action {
-        id: preferencesButton
-        label: tr.t("preferences")
-        glyph: "\u{F1DE}"
-        compact: true
-        visible: !!board.options
-        onTriggered: board.configuring = true
-      }
-      Action {
-        id: powerButton
-        label: tr.t("power")
-        glyph: "\u{F011}"
-        compact: true
-        selected: board.menuPage === "power"
-        onTriggered: board.showPage("power", mapToItem(board, width, -Style.space(6)), true)
-      }
-    }
+    Footer { Layout.fillWidth: true; board: board.self }
   }
 
   Flyout {

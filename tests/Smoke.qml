@@ -24,6 +24,7 @@ ShellRoot {
   }
   property string activated: ""
   property bool openedTasks: false
+  property int left: 0
   property string tasksFilter: ""
   function isPinned(id) { return false }
   function entryName(entry) { return entry.name }
@@ -42,6 +43,7 @@ ShellRoot {
       anchors.centerIn: parent
       dock: host
       library: host
+      onLeave: host.left++
       onTasksRequested: filter => { host.openedTasks = true; host.tasksFilter = filter }
     }
   }
@@ -240,6 +242,14 @@ ShellRoot {
           check(board.section === "all" && !board.query, "All apps tab")
           board.openSection("pins")
           check(board.section === "pins" && !board.browsing, "Pinned tab")
+          board.openActions(board.pins[0].entry)
+          board.showPage("groups")
+          events.keyClick(Qt.Key_Escape, 0, 0)
+          check(board.menuPage === "app", "Escape returns to the first menu page")
+          events.keyClick(Qt.Key_Escape, 0, 0)
+          check(!board.menuPage && !host.left, "Escape closes the menu before the board")
+          events.keyClick(Qt.Key_Escape, 0, 0)
+          check(host.left === 1, "Escape leaves an empty search")
           check(board.whereabouts("Editor") === "1 2" && !board.whereabouts("Files"), "Workspace badges")
           board.filterBy("> tasks")
           break

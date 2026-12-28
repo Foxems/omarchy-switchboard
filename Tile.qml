@@ -8,7 +8,6 @@ Item {
   required property var board
   required property var row
   required property int position
-  property bool selected: false
   property bool draggable: false
   property bool dropTarget: false
   property string number: ""
@@ -30,23 +29,25 @@ Item {
     anchors.fill: parent
     anchors.margins: Style.space(2)
     radius: Style.cornerRadius
-    visible: tile.dropTarget || (mouse.containsMouse && !mouse.moving)
+    opacity: tile.dropTarget || (mouse.containsMouse && !mouse.moving) ? 1 : 0
+    visible: opacity > 0
     color: tile.board.hoverFill
     border.width: tile.dropTarget ? Math.max(1, Style.space(2)) : 0
     border.color: Commons.Color.accent
+    Behavior on opacity { NumberAnimation { duration: Style.duration(100); easing.type: Easing.OutCubic } }
   }
   Item {
     id: face
     width: parent.width
     height: parent.height
-    scale: mouse.moving ? 1.06 : mouse.pressed ? 0.96 : 1
+    scale: mouse.moving ? 1.06 : 1
     opacity: mouse.moving ? 0.85 : 1
     Behavior on scale { NumberAnimation { duration: Style.duration(100); easing.type: Easing.OutCubic } }
     // A dropped tile travels from the pointer to its slot.
     ParallelAnimation {
       id: settle
-      NumberAnimation { target: face; property: "x"; to: 0; duration: Style.duration(180); easing.type: Easing.OutCubic }
-      NumberAnimation { target: face; property: "y"; to: 0; duration: Style.duration(180); easing.type: Easing.OutCubic }
+      NumberAnimation { target: face; property: "x"; to: 0; duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+      NumberAnimation { target: face; property: "y"; to: 0; duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
     }
     Image {
       id: icon
@@ -56,6 +57,9 @@ Item {
       y: Style.space(16)
       sourceSize: Qt.size(width * 2, height * 2)
       fillMode: Image.PreserveAspectFit
+      // The icon gives under a press. Its name and dots hold still.
+      scale: mouse.pressed && !mouse.moving ? 0.88 : 1
+      Behavior on scale { NumberAnimation { duration: Style.duration(140); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
       source: tile.board.library && tile.entry && !tile.entry.target ? tile.board.library.iconSource(tile.entry.icon) : ""
       Label {
         visible: !!tile.entry?.target
@@ -104,6 +108,7 @@ Item {
       border.width: 1
       border.color: Util.alpha(tile.board.ink.text, 0.3)
       opacity: tile.number && tile.board.ctrlHeld ? 1 : 0
+      scale: 0.9 + 0.1 * opacity
       visible: opacity > 0
       Behavior on opacity { NumberAnimation { duration: Style.duration(90); easing.type: Easing.OutCubic } }
       Label {

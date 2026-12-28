@@ -147,6 +147,15 @@ test("arrow keys follow grouped rows on screen", () => {
   assert.equal(vertical(layout.slots, 0, -1), 0)
 })
 
+test("arrow keys reach a short last row in an even grid", () => {
+  const { gridVertical } = load("Arrangement")
+  assert.equal(gridVertical(10, 4, 1, 1), 5)
+  assert.equal(gridVertical(10, 4, 7, 1), 9)
+  assert.equal(gridVertical(10, 4, 9, 1), 9)
+  assert.equal(gridVertical(10, 4, 2, -1), 2)
+  assert.equal(gridVertical(0, 4, 0, 1), 0)
+})
+
 test("quiet text and warnings stay readable in low-contrast themes", () => {
   const { quiet, share, ratio, mix } = load("Contrast")
   const color = hex => ({ r: parseInt(hex.slice(0, 2), 16) / 255, g: parseInt(hex.slice(2, 4), 16) / 255, b: parseInt(hex.slice(4), 16) / 255 })

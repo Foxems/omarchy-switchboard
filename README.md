@@ -57,7 +57,7 @@ With [Wallpaper Reel](https://github.com/Foxems/omarchy-wallpaper-reel) enabled,
 | Return to the previous view | **Esc** clears a search, backs out or closes the menu. |
 | Open Places | Select **Places** or type `~`. Press **Enter** for Home. |
 | Try an example | Press **F1**, type `?` or click the **?** button. Select a query to edit it in the search field. |
-| Customize Switchboard | Click the sliders button or press **Ctrl + ,** in the search field. |
+| Customize Switchboard | Click the gear or press **Ctrl + ,** in the search field. |
 | Explore Omarchy | Under **Actions**, **Settings** opens Setup. **Get more themes** and **Get more plugins** open the [Themes](https://themes.omarchy.org/) and [Plugins](https://plugins.omarchy.org/) galleries in your browser. |
 | See where an app is running | Each dot under a tile is an open window, up to three. Hollow dots mean every window is minimized. Hover a tile to see its shortcut and workspaces in the footer. |
 
@@ -84,6 +84,8 @@ Open **Places** to see standard folders and drives mounted under `/run/media`, `
   <a href="assets/preferences.webp"><img src="assets/preferences.webp" width="48%" alt="Switchboard preferences including target currency, columns and dimming"></a><br>
   <sub>Project actions · Switchboard preferences</sub>
 </p>
+
+**Motion.** The board rises into place, the tab mark slides to the view you open, menus resize between pages and icons give a little when pressed. Launching anything clears the board at once; **Esc** fades it in under a tenth of a second and hands the keyboard back first. Everything follows `omarchy toggle animations`.
 
 **Preferences.** Pick four, five or six columns, change background dimming, and toggle the dots under running apps. Settings save to `~/.config/omarchy/switchboard.json`. Resetting preferences leaves pins alone. Pins include the full path or link in plain text, so only pin URLs you want to keep.
 
@@ -156,7 +158,7 @@ Run `omarchy plugin enable foxems.switchboard` to switch back, or `omarchy plugi
 
 Omarchy 4.6.3 bundles its Apps grid with the dock. Switchboard uses `clonedFrom: omarchy.dock` so Omarchy swaps the **whole dock service** rather than stacking two docks or patching system files. The Apps button and the dock IPC command both toggle the same on-demand menu.
 
-The menu uses the shell's app library and a virtualized grid. Closing it unloads the menu. There is no calculator daemon, polling loop, usage history or background network access. The dock still runs its normal window tracking and watches the dock configuration for changes.
+The menu uses the shell's app library and a virtualized grid. Closing it unloads the menu. Animations are short and mostly move or fade what is already drawn. Nothing animates while the board is idle. There is no calculator daemon, polling loop, usage history or background network access. The dock still runs its normal window tracking and watches the dock configuration for changes.
 
 **Differences from stock:** use app actions rather than dragging an app out to the dock. The menu omits package versions. The third-party app API doesn't expose per-app dock click modes, so only Omarchy's Terminal and Agent launchers are known to want a new window each time.
 
@@ -170,6 +172,8 @@ node --test *.test.cjs
 python tests/smoke.py
 bash tests/compatibility.sh
 ```
+
+`python tests/gallery.py` renders these screenshots from sample data. Set `GALLERY_OUT` to write them elsewhere, `THEME` to try another theme, or `FILM=1` to save the frames of the transitions.
 
 **Maintainers:** the compatibility check flags changes to the upstream dock, app API and overlay against the packaged 4.6.3 baseline. A mismatch is a review prompt, not proof of breakage. `LauncherWindow.qml` is derived from Omarchy's MIT-licensed `Ui/OverlayWindow.qml` with focus confirmation deferred one event turn. Prefer the upstream component again when it handles delayed focus without the binding loop. Review upstream diffs before refreshing checksums. Keep the running version in `Dock.qml` in sync with `manifest.json`; the smoke test checks this.
 

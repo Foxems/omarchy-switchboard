@@ -1,6 +1,6 @@
-# Switchboard 0.8.0 vs Omarchy 4.6.3
+# Switchboard 0.9.0 vs Omarchy 4.6.3
 
-In this isolated comparison, Switchboard was ready in about 7 ms against 11–12 ms for the stock menu, and used about 4 MiB more process memory before first open. Treat small differences as noise, not a speed ranking.
+In this isolated comparison, Switchboard was ready in about 7 ms against 10–11 ms for the stock menu, and used about 4 MiB more process memory before first open. Treat small differences as noise, not a speed ranking.
 
 ## Reproduce
 
@@ -21,14 +21,14 @@ Three paired runs with 37 visible apps each. Each run used five warm-up cycles a
 
 | Dock | Open call | Reveal ready | Five searches | RSS before / 25 / 55 | Scale loops |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Stock 1 | 4 / 5 | 11.5 / 13 | 9 / 10 | 72.80 / 111.56 / 87.64 | 55 |
-| Switchboard 1 | 3 / 4 | 7 / 9 | 7 / 8 | 77.23 / 111.81 / 88.20 | 0 |
-| Stock 2 | 4 / 5 | 12 / 15 | 9 / 10 | 72.66 / 110.94 / 87.38 | 55 |
-| Switchboard 2 | 3 / 4 | 7 / 8 | 7 / 8 | 77.04 / 111.91 / 88.32 | 0 |
-| Stock 3 | 4 / 5 | 11 / 16 | 9 / 10 | 72.92 / 111.54 / 87.49 | 55 |
-| Switchboard 3 | 3 / 4 | 7 / 8 | 7 / 8 | 77.06 / 112.13 / 88.32 | 0 |
+| Stock 1 | 4 / 5 | 11 / 14 | 8 / 9 | 72.89 / 111.27 / 87.62 | 55 |
+| Switchboard 1 | 3 / 4 | 7 / 9 | 8 / 9 | 76.47 / 112.30 / 88.76 | 0 |
+| Stock 2 | 4 / 4 | 11 / 14 | 8 / 9 | 72.75 / 111.45 / 87.27 | 55 |
+| Switchboard 2 | 3 / 4 | 7 / 8 | 7 / 9 | 76.49 / 112.41 / 88.65 | 0 |
+| Stock 3 | 4 / 5 | 10 / 14 | 8 / 9 | 72.78 / 111.12 / 87.62 | 55 |
+| Switchboard 3 | 3 / 4 | 7 / 8 | 8 / 9 | 76.58 / 112.24 / 88.68 | 0 |
 
-- **Reveal ready** includes the open call, ending when `contentRevealed` is set. It does not measure when pixels reach a physical screen, nor the 120 ms fade that follows. Typing works during the fade.
+- **Reveal ready** includes the open call, ending when `contentRevealed` is set. It does not measure when pixels reach a physical screen, nor the 140 ms fade and 220 ms rise that follow. Typing works from the first frame.
 - **Five searches** is the combined synchronous cost of `t`, `te`, `ter`, `term`, `terminal`, not five rendered frames. The clock has millisecond resolution.
 - **Idle CPU** was below `/proc` tick resolution in all six three-second samples. This does not establish zero CPU usage. RSS includes Qt, Quickshell and shared libraries, not just plugin allocations.
 - **Limits:** short runs do not rule out long-term memory growth. Test fractional scaling, multiple monitors, large libraries and real GPU presentation separately. Do not extrapolate these numbers to another machine.
